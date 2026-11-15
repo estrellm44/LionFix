@@ -221,13 +221,68 @@ body {
 }
 
 
+/* Keep the instructions and empty message aligned with the cards. */
+.submitted-issues > p {
+    margin: 16px 20px;
+    color: #40546a;
+}
 
+/* Remove the default bullets and space out the cards. */
+#requests-list {
+    list-style: none;
+    margin: 0;
+    padding: 0 20px;
+}
 
+/* Separate issues with a line instead of boxing each one. */
+#requests-list > li {
+    padding: 16px 0;
+    border-bottom: 1px solid #c4d2e1;
+    line-height: 1.5;
+}
 
+#requests-list > li:last-child {
+    border-bottom: none;
+}
 
+/* Give each details link some room and keep visited links navy. */
+#requests-list > li a {
+    display: inline-block;
+    margin-top: 8px;
+    color: #062143;
+    font-weight: bold;
+}
 
+#requests-pagination {
+    padding: 8px 20px 20px;
+}
 
+#requests-list .issue-card-meta {
+    margin: 0 0 6px;
+    color: #40546a;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
 
+#requests-list .issue-card-title {
+    margin: 0;
+    color: #062143;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+#requests-list .issue-card-location {
+    margin: 6px 0 0;
+    color: #40546a;
+}
+
+#requests-list .issue-status {
+    padding: 4px 10px;
+    font-size: 12px;
+}
+ 
 .dashboard-back {
     display: inline-block;
     margin-bottom: 20px;
@@ -250,6 +305,61 @@ body {
 
 .student-page .issue-heading h1 {
     margin: 0;
+}
+
+/* Student dashboard intro */
+.student-intro {
+    background: transparent;
+    padding: 20px;
+    color: #062143;
+}
+
+.student-intro #greeting {
+    margin: 8px 0 12px;
+    font-size: clamp(28px, 4vw, 36px);
+    line-height: 1.15;
+}
+
+/* Let the button move below the text when space is tight. */
+.student-intro-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px 24px;
+}
+
+.student-intro-row p {
+    flex: 1 1 280px;
+    margin: 0;
+    color: #40546a;
+    line-height: 1.5;
+}
+
+.report-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    background: #1c3c78;
+    color: white;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.report-link:hover,
+.report-issue-link:focus-visible {
+    background: #062143;
+}
+
+.report-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    line-height: 1;
 }
 
 .issue-status {
@@ -428,4 +538,104 @@ body {
 .message-reply {
     margin-left: 24px;
     background: #f3f3ef;
+}
+
+/* Staff work queue */
+.staff-table-wrap {
+    overflow-x: auto;
+}
+
+.staff-table {
+    display: table;
+    width: 100%;
+    min-width: 680px;
+    border: 2px solid #062143;
+    border-collapse: collapse;
+    background: white;
+    color: #062143;
+}
+
+/* Keep the header and body in the same table layout. */
+.staff-table thead {
+    display: table-header-group;
+}
+
+.staff-table tbody {
+    display: table-row-group;
+}
+
+.staff-table tr {
+    display: table-row;
+}
+
+.staff-table th,
+.staff-table td {
+    display: table-cell;
+    padding: 16px;
+    text-align: left;
+    vertical-align: middle;
+}
+
+.staff-table thead th {
+    background: #dae4ef;
+    border-bottom: 2px solid #062143;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.staff-table tbody th[scope="row"] {
+    white-space: nowrap;
+}
+
+.staff-table tbody tr + tr > * {
+    border-top: 1px solid #9aabbe;
+}
+
+.staff-issue-meta {
+    display: block;
+    margin-top: 5px;
+    color: #40546a;
+    font-size: 14px;
+}
+
+.staff-priority {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: bold;
+}
+
+.staff-priority::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border: 1px solid #062143;
+    border-radius: 50%;
+}
+
+.priority-high::before {
+    background: #e68a00;
+}
+
+.priority-medium::before {
+    background: #6f859b;
+}
+
+.staff-table select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 130px;
+    padding: 8px 10px;
+    border: 1px solid #062143;
+    background: white;
+    color: inherit;
+    font: inherit;
+}
+
+.staff-table a {
+    color: #062143;
+    text-underline-offset: 4px;
+    white-space: nowrap;
 }

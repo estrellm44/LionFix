@@ -14,7 +14,7 @@
     <body>
         <header class="website-header">
             <a href="index.html" class="logo" aria-label="LionFix home">LF</a>
-    
+    `
             <div class="app-name">
                 <p class="site-name">LionFix</p>
                 <p>Campus Issue Portal</p>
@@ -44,14 +44,21 @@
         </nav>
 
         <main class="student-page">
-            <p class="heading-label">Student portal</p>
+            <header class="student-intro">
+                <p class="heading-label">Student portal</p>
 
-            <p id="greeting"></p>
-            <p>View submitted issues, follow updates, or report a new campus concern.</p>
+                <p id="greeting"></p>
+                <div class="student-intro-row">
+                    <p>View submitted issues, follow updates, or report a new campus concern.</p>
+                
+                    <a class="report-link" href="report-issue.html">
+                        <span class="report-icon" aria-hidden="true">+</span>
+                        Report an issue</a>
+                </div>
+            </header>
             
-            <a href="report-issue.html">Report an issue</a>
 
-            <section class="my requests">
+            <section class="issue-details-card submitted-issues">
                 <h2>My Submitted Issues</h2>
                 <p>Select an issue to view progress</p>
 
@@ -64,13 +71,7 @@
                     <span id="page-number"></span>
                     <button type="button" id="next-page">Next</button>
                 </div>
-            </section>
-
-            <section class="my notifications">
-
-            </section>
-
-            
+            </section>            
         </main>
     
     </body>

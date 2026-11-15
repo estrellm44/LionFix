@@ -69,6 +69,9 @@ const requests = [
                 postedAt: "2026-13-12T14:30:00"
             }
         ],
+
+        assignedStaffId: 1,
+        priority: "High",
     },
 
     {
@@ -78,10 +81,13 @@ const requests = [
         campus: "Main campus",
         building: "Library",
         specific_location: "Front Entrance",
-        status: "Closed",
+        status: "Assigned",
         createdTime: "2026-09-10",
         observedTime: "Nov 1, 2026, 3:15 PM",
-        additionalComments: "The light above the library’s front entrance is out."
+        additionalComments: "The light above the library’s front entrance is out.",
+        assignedStaffId: 1,
+        priority: "High",
+        
     },
  
 ];

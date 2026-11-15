@@ -28,9 +28,14 @@ if (request) {
         request.additionalComments?.trim() || "No additional comments provided.";
 
     // Define the progress steps and find the request's current step.
-    const statuses = ["Submitted", "Pending", "Assigned", "In Progress", "Closed"];
-    const currentStatusIndex = statuses.indexOf(request.status);
+    const statuses = document.body.dataset.view === "staff"
+    ? ["Submitted", "Pending", "Assigned", "In Progress", "Resolved", "Closed"]
+    : ["Submitted", "Pending", "Assigned", "In Progress", "Closed"];
     const progressList = document.getElementById("status-progress");
+
+    function renderStatusProgress() {
+        progressList.replaceChildren();
+        const currentStatusIndex = statuses.indexOf(request.status);   
 
     // Create one progress step for each status.
     statuses.forEach(function (status, index) {
@@ -65,6 +70,10 @@ if (request) {
         progressList.appendChild(step);
     });
 
+}
+    
+renderStatusProgress();
+
     // Find the most recent posting time for an update or inquiry.
 function latestActivity(message) {
     let latest = new Date(message.postedAt).getTime();
@@ -76,8 +85,11 @@ function latestActivity(message) {
     return latest;
 }
 
-// Sort a copy so the original request data stays in its original order.
-const messages = [...(request.messages ?? [])].sort(function (a, b) {
+/// Give the request a messages array if it doesn't have one.
+const requestMessages = request.messages ?? (request.messages = []);
+
+// Sort a copy for display without reordering the original array.
+const messages = [...requestMessages].sort(function (a, b) {
     return latestActivity(b) - latestActivity(a);
 });
 
@@ -93,7 +105,7 @@ const messages = [...(request.messages ?? [])].sort(function (a, b) {
         item.className = "message";
 
         const heading = document.createElement("strong");
-        heading.textContent = `${message.author} · ${message.postedAt}`;
+        heading.textContent = `${message.author} · ${new Date(message.postedAt).toLocaleString()}`;
 
         // General updates appear on their own.
         if (message.type !== "inquiry") {
@@ -133,7 +145,7 @@ const messages = [...(request.messages ?? [])].sort(function (a, b) {
         (message.replies ?? []).forEach(showReply);
 
         // Add a reply box only if this question needs an answer.
-        if (message.needsReply) {
+        if (message.needsReply && document.body.dataset.view !== "staff") {
             const form = document.createElement("form");
             const label = document.createElement("label");
             const input = document.createElement("textarea");
@@ -177,6 +189,109 @@ const messages = [...(request.messages ?? [])].sort(function (a, b) {
         item.appendChild(thread);
         messagesList.appendChild(item);
     });
+
+    const staffMessageForm = document.getElementById("staff-message-form");
+
+if (staffMessageForm) {
+    staffMessageForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const type = document.getElementById("staff-message-type").value;
+        const input = document.getElementById("staff-message-text");
+        const messageText = input.value.trim();
+
+        if (!messageText) return;
+
+        const message = {
+            type,
+            author: "Staff",
+            text: messageText,
+            postedAt: new Date().toISOString(),
+            needsReply: type === "inquiry",
+            replies: []
+        };
+
+        requestMessages.unshift(message);
+
+        const item = document.createElement("li");
+        item.className = "message";
+
+        const byline = document.createElement("strong");
+        byline.textContent = `Staff · ${new Date(message.postedAt).toLocaleString()}`;
+
+        if (message.needsReply) {
+            const thread = document.createElement("details");
+            const summary = document.createElement("summary");
+            summary.textContent = `${message.text} — Response needed`;
+            thread.append(summary, byline);
+            item.appendChild(thread);
+        } else {
+            const body = document.createElement("p");
+            body.textContent = message.text;
+            item.append(byline, body);
+        }
+
+        messagesList.prepend(item);
+        messagesList.hidden = false;
+        messagesEmpty.hidden = true;
+        staffMessageForm.reset();
+    });
+}
+
+
+const resolutionForm = document.getElementById("staff-resolution-form");
+
+if (resolutionForm) {
+    const startButton = document.getElementById("staff-start-work");
+    const resolveButton = document.getElementById("staff-show-resolution");
+    const noteInput = document.getElementById("resolution-note");
+    const result = document.getElementById("resolution-result");
+
+    function showStaffActions() {
+        startButton.hidden = request.status !== "Assigned";
+        resolveButton.hidden = request.status !== "In Progress";
+        resolutionForm.hidden = true;
+
+        result.textContent = request.status === "Resolved"
+            ? `Awaiting administrator review. ${request.resolutionNote ?? ""}`.trim()
+            : "";
+    }
+
+    function updateStaffStatus(status) {
+        request.status = status;
+
+        request.updatedTime = new Date().toISOString();
+document.getElementById("detail-last-update").textContent =
+    new Date(request.updatedTime).toLocaleString();
+
+        statusBadge.textContent = status;
+        statusBadge.dataset.status = status;
+        renderStatusProgress();
+        showStaffActions();
+    }
+
+    startButton.addEventListener("click", function () {
+        updateStaffStatus("In Progress");
+    });
+
+    resolveButton.addEventListener("click", function () {
+        resolutionForm.hidden = false;
+        resolveButton.hidden = true;
+        noteInput.focus();
+    });
+
+    resolutionForm.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        const note = noteInput.value.trim();
+        if (!note || request.status !== "In Progress") return;
+
+        request.resolutionNote = note;
+        updateStaffStatus("Resolved");
+    });
+
+    showStaffActions();
+}
 
     // Show the details after filling in the page.
     document.getElementById("request-details").hidden = false;
