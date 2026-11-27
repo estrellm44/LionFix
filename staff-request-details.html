@@ -89,6 +89,11 @@
                             <dd id="detail-comments"></dd>
                         </div>
                     </dl>
+
+                    <figure id="staff-attachment" hidden>
+                        <figcaption>Submitted photo</figcaption>
+                        <img id="staff-attachment-image" alt="Photo submitted with this issue" width="320">
+                    </figure>
                 </section>
 
                 <section class="issue-details-card">
@@ -138,6 +143,7 @@
                     <form id="staff-resolution-form" hidden>
                         <label for="resolution-note">What did you fix?</label>
                         <textarea id="resolution-note" rows="4" required></textarea>
+                        <button type="button" id="staff-cancel-resolution">Cancel</button>
                         <button type="submit">Mark as resolved</button>
                     </form>
                 

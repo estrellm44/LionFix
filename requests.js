@@ -9,7 +9,15 @@ const requests = [
         building: "Library",
         specific_location: "Front Entrance",
         status: "Submitted",
-        createdTime: "2026-11-01"
+        createdTime: "2026-11-01",
+
+        aiRecommendation: {
+            category: "Maintenance",
+            priority: "High",
+            department: "Facilities"
+        },
+
+        duplicateCandidateId: 2,
     },
 
     {
@@ -30,8 +38,9 @@ const requests = [
         campus: "Main campus",
         building: "Library",
         specific_location: "Front Entrance",
-        status: "Pending",
-        createdTime: "2026-10-01"
+        status: "Resolved",
+        createdTime: "2026-10-01",
+        resolutionNote: "Replaced the damaged light and tested it."
     },
 
     {
@@ -72,6 +81,12 @@ const requests = [
 
         assignedStaffId: 1,
         priority: "High",
+
+        aiRecommendation: {
+            category: "Maintenance",
+            priority: "High",
+            department: "Facilities"
+        },
     },
 
     {

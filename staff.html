@@ -44,15 +44,34 @@
         </nav>
 
         <main class="student-page">
-            <header class="student-into">
+            <header class="student-intro">
                 <p class="heading-label">Staff portal</p>
                 
                 <h1>Assigned Issues</h1>
                 <p>Review priorities, open report details, and update work as it progresses.</p>
             </header>
 
+            <section class="issue-details-card" aria-label="Assignment summary">
+                <dl class="issue-details-grid">
+                    <div>
+                        <dt>Assigned to me</dt>
+                        <dd id="staff-assigned-count">00</dd>
+                    </div>
+                    <div>
+                        <dt>High priority</dt>
+                        <dd id="staff-high-priority-count">00</dd>
+                    </div>
+                </dl>
+            </section>
+            
             <section class="staff-queue" aria-labelledby="assigned-heading">
             
+                <header class="staff-queue-heading">
+                    <h2 id="assigned-heading">Assigned to me</h2>
+                    <p>Resolved issues appear at the bottom.</p>
+                    <p id="staff-active-count"></p>
+                </header>
+                
                 <div class="staff-table-wrap">
                     <table class="staff-table" aria-labelledby="assigned-heading">
                         <thead>

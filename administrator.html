@@ -1,45 +1,306 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        <title>Administrator Dashboard | LionFix</title>
+    <title>Administrator Dashboard | LionFix</title>
 
-        <link rel="stylesheet" href="style.css">
-    </head>
+    <link rel="stylesheet" href="style.css">
+    <script src="requests.js" defer></script>
+    <script src="staff-member.js" defer></script>
+    <script src="administrator-dashboard.js" defer></script>
+</head>
 
-    <body>
-        <header class="website-header">
-            <a href="index.html" class="logo" aria-label="LionFix home">LF</a>
-    
-            <div class="app-name">
-                <p class="site-name">LionFix</p>
-                <p>Campus Issue Portal</p>
-            </div>
-    
-            <button type="button" aria-label="Notifications">
-                <svg
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    aria-hidden="true"
-                >
-                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
-                    <path d="M10 21h4"/>
-                </svg>
-            </button>
+<body>
+    <header class="website-header">
+        <a href="index.html" class="logo" aria-label="LionFix home">LF</a>
+
+        <div class="app-name">
+            <p class="site-name">LionFix</p>
+            <p>Campus Issue Portal</p>
+        </div>
+
+        <button type="button" aria-label="Notifications">
+            <svg
+                width="24"
+                height="24"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                aria-hidden="true"
+            >
+                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
+                <path d="M10 21h4"/>
+            </svg>
+        </button>
+    </header>
+
+    <nav class="main-navigation">
+        <a href="index.html">Student</a>
+        <a href="report-issue.html">Report Issue</a>
+        <a href="staff.html">Staff</a>
+        <a href="administrator.html" aria-current="page">Administrator</a>
+    </nav>
+
+    <main class="administrator-page">
+        <header class="administrator-intro">
+            <p class="heading-label">Administrator workspace</p>
+            <h1>Report review</h1>
+            <p>Review incoming reports, assign staff, and close resolved issues.</p>
         </header>
-    
-        <nav class="main-navigation">
-            <a href="index.html">Student</a>
-            <a href="report-issue.html">Report Issue</a>
-            <a href="staff.html">Staff</a>
-            <a href="administrator.html" aria-current="page">Administrator</a>
-        </nav>
-    
-    </body>
+
+        <!-- Switch between reports awaiting assignment and resolved reports. -->
+        <div
+            class="administrator-queue-controls"
+            role="group"
+            aria-label="Report queues"
+        >
+            <button type="button" id="new-queue-button" aria-pressed="true">
+                New &amp; unassigned
+                <span id="new-queue-count">0</span>
+            </button>
+
+            <button type="button" id="resolved-queue-button" aria-pressed="false">
+                Ready to close
+                <span id="resolved-queue-count">0</span>
+            </button>
+        </div>
+
+        <section aria-labelledby="queue-heading">
+            <h2 id="queue-heading">New &amp; unassigned</h2>
+
+            <p id="administrator-queue-empty" hidden>
+                No reports in this queue.
+            </p>
+
+            <div class="administrator-table-wrap">
+                <table class="administrator-table">
+                    <caption>Reports in the selected queue</caption>
+
+                    <thead>
+                        <tr>
+                            <th scope="col">Report</th>
+                            <th scope="col">Issue</th>
+                            <th scope="col">Priority</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="administrator-issues-list"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Display the report selected from the queue. -->
+        <section
+            id="administrator-review"
+            class="issue-details-card"
+            aria-labelledby="review-title"
+            hidden
+        >
+            <header class="issue-heading">
+                <p class="heading-label">
+                    Issue LF-<span id="review-id"></span>
+                </p>
+
+                <div class="issue-heading-row">
+                    <h2 id="review-title"></h2>
+                    <span id="review-status" class="issue-status"></span>
+                </div>
+            </header>
+
+            <h3>Original report</h3>
+
+            <dl class="issue-details-grid">
+                <div>
+                    <dt>Location</dt>
+                    <dd id="review-location"></dd>
+                </div>
+
+                <div>
+                    <dt>Student-selected category</dt>
+                    <dd id="review-category"></dd>
+                </div>
+
+                <div class="issue-details-description">
+                    <dt>Additional comments</dt>
+                    <dd id="review-comments"></dd>
+                </div>
+            </dl>
+
+            <figure id="review-attachment" hidden>
+                <img
+                    id="review-attachment-image"
+                    alt="Photo attached to the report"
+                >
+                <figcaption>Submitted photo</figcaption>
+            </figure>
+
+            <!-- Keep classification and assignment together in one form. -->
+            <form id="administrator-classification-form">
+                <h3>Review classification</h3>
+
+                <div class="ai-recommendations">
+                    <h4>AI recommendations</h4>
+                    <p>Review these suggestions before assigning staff.</p>
+
+                    <dl class="issue-details-grid">
+                        <div>
+                            <dt>Suggested category</dt>
+                            <dd id="review-ai-category"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Suggested priority</dt>
+                            <dd id="review-ai-priority"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Suggested department</dt>
+                            <dd id="review-ai-department"></dd>
+                        </div>
+                    </dl>
+                </div>
+
+                <div class="classification-actions">
+                    <button type="button" id="keep-student-choice">
+                        Keep student choice
+                    </button>
+
+                    <button type="button" id="use-ai-recommendations">
+                        Use AI recommendations
+                    </button>
+                </div>
+
+                <p id="classification-feedback" role="status"></p>
+
+                <div class="form-field">
+                    <label for="review-final-category">
+                        Category for this report
+                    </label>
+
+                    <select id="review-final-category" required>
+                        <option value="">Select category</option>
+                        <option value="Maintenance">Maintenance</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Safety">Safety</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+
+                <div class="form-field">
+                    <label for="review-final-priority">Final priority</label>
+
+                    <select id="review-final-priority" required>
+                        <option value="">Select priority</option>
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                    </select>
+                </div>
+
+                <!-- Review a suggested duplicate without closing either report. -->
+                <section
+                    id="review-duplicate"
+                    aria-labelledby="duplicate-heading"
+                    hidden
+                >
+                    <h3 id="duplicate-heading">Possible duplicate</h3>
+
+                    <p>
+                        <a
+                            id="duplicate-report-link"
+                            target="_blank"
+                            rel="noopener"
+                        ></a>
+                    </p>
+
+                    <p id="duplicate-location"></p>
+
+                    <button type="button" id="confirm-duplicate">
+                        Confirm and link
+                    </button>
+
+                    <button type="button" id="dismiss-duplicate">
+                        Not a duplicate
+                    </button>
+
+                    <p id="duplicate-feedback" role="status"></p>
+                </section>
+
+                <!-- Choose a department and staff member for this report. -->
+                <section aria-labelledby="assignment-heading">
+                    <h3 id="assignment-heading">Assign staff</h3>
+
+                    <div class="form-field">
+                        <label for="review-department">Department</label>
+
+                        <select id="review-department" required>
+                            <option value="">Select department</option>
+                            <option value="Facilities">Facilities</option>
+                            <option value="Technology">Technology</option>
+                            <option value="Campus Safety">Campus Safety</option>
+                        </select>
+                    </div>
+
+                    <div class="form-field">
+                        <label for="review-staff">Staff member</label>
+
+                        <select id="review-staff" required disabled>
+                            <option value="">Select a department first</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" id="assign-staff-button" disabled>
+                        Assign staff
+                    </button>
+
+                    <button type="button" id="keep-pending-button">
+                        Keep pending
+                    </button>
+
+                    <p id="assignment-feedback" role="status"></p>
+                </section>
+            </form>
+
+            <!-- Review completed work before closing the report. -->
+<section id="administrator-resolution-review" hidden>
+    <h3>Review resolution</h3>
+
+    <h4>Staff resolution note</h4>
+    <p id="review-resolution-note"></p>
+
+    <form id="administrator-resolution-form">
+        <div class="form-field">
+            <label for="review-resolution-decision">Decision</label>
+
+            <select id="review-resolution-decision" required>
+                <option value="">Select a decision</option>
+                <option value="Closed">Close report</option>
+                <option value="In Progress">Return for more work</option>
+            </select>
+        </div>
+
+        <div class="form-field">
+            <label for="review-resolution-comment">
+                Review note (required when returning for more work)
+            </label>
+
+            <textarea
+                id="review-resolution-comment"
+                rows="4"
+            ></textarea>
+        </div>
+
+        <button type="submit">Save decision</button>
+
+        <p id="resolution-review-feedback" role="status"></p>
+    </form>
+</section>
+        </section>
+    </main>
+</body>
 </html>

@@ -1,0 +1,503 @@
+// Display administrator queues and the selected report's review.
+// Allow the administrator to compare student choices with AI suggestions.
+
+// Find the queue controls and report table.
+const newQueueButton = document.getElementById("new-queue-button");
+const resolvedQueueButton = document.getElementById("resolved-queue-button");
+const newQueueCount = document.getElementById("new-queue-count");
+const resolvedQueueCount = document.getElementById("resolved-queue-count");
+const queueHeading = document.getElementById("queue-heading");
+const queueEmpty = document.getElementById("administrator-queue-empty");
+const issuesList = document.getElementById("administrator-issues-list");
+const reviewSection = document.getElementById("administrator-review");
+
+// Find the classification controls inside the review section.
+const classificationForm =
+    document.getElementById("administrator-classification-form");
+
+const categorySelect = document.getElementById("review-final-category");
+const prioritySelect = document.getElementById("review-final-priority");
+const keepStudentButton = document.getElementById("keep-student-choice");
+const useAiButton = document.getElementById("use-ai-recommendations");
+const feedback = document.getElementById("classification-feedback");
+
+// Start with reports awaiting assignment.
+let currentQueue = "new";
+
+// Check whether a value is available in a dropdown.
+function hasOption(select, value) {
+    return Boolean(value) && Array.from(select.options).some(function (option) {
+        return option.value === value;
+    });
+}
+
+// Display reports belonging to the selected queue.
+function displayAdministratorIssues() {
+    issuesList.replaceChildren();
+
+    // Hide the previous report when switching queues.
+    reviewSection.hidden = true;
+
+    const unassignedReports = requests.filter(function (request) {
+        return (
+            request.status === "Submitted" ||
+            request.status === "Pending"
+        ) && request.assignedStaffId == null;
+    });
+
+    const resolvedReports = requests.filter(function (request) {
+        return request.status === "Resolved";
+    });
+
+    newQueueCount.textContent = unassignedReports.length;
+    resolvedQueueCount.textContent = resolvedReports.length;
+
+    const showingNew = currentQueue === "new";
+
+    const queueReports = showingNew
+        ? unassignedReports
+        : resolvedReports;
+
+    queueHeading.textContent = showingNew
+        ? "New & unassigned"
+        : "Ready to close";
+
+    newQueueButton.setAttribute("aria-pressed", String(showingNew));
+    resolvedQueueButton.setAttribute("aria-pressed", String(!showingNew));
+
+    // Show the newest reports first.
+    queueReports.sort(function (a, b) {
+        return new Date(b.createdTime) - new Date(a.createdTime);
+    });
+
+    queueEmpty.hidden = queueReports.length > 0;
+    issuesList.closest("table").hidden = queueReports.length === 0;
+
+    queueReports.forEach(function (request) {
+        const row = issuesList.insertRow();
+
+        const reportNumber = document.createElement("th");
+        reportNumber.scope = "row";
+        reportNumber.textContent = `LF-${request.id}`;
+        row.appendChild(reportNumber);
+
+        row.insertCell().textContent = request.description;
+        row.insertCell().textContent = request.priority || "Not set";
+        row.insertCell().textContent = request.status;
+
+        const reviewButton = document.createElement("button");
+        reviewButton.type = "button";
+        reviewButton.textContent = "Review";
+        reviewButton.dataset.requestId = request.id;
+
+        row.insertCell().appendChild(reviewButton);
+    });
+}
+
+// Switch between the two queues.
+newQueueButton.addEventListener("click", function () {
+    currentQueue = "new";
+    displayAdministratorIssues();
+});
+
+resolvedQueueButton.addEventListener("click", function () {
+    currentQueue = "resolved";
+    displayAdministratorIssues();
+});
+
+// Display the report selected with a Review button.
+issuesList.addEventListener("click", function (event) {
+    const button = event.target.closest("button[data-request-id]");
+
+    if (!button) {
+        return;
+    }
+
+    const selectedRequest = requests.find(function (request) {
+        return String(request.id) === button.dataset.requestId;
+    });
+
+    if (!selectedRequest) {
+        return;
+    }
+
+    // Display the report heading and status.
+    document.getElementById("review-id").textContent =
+        selectedRequest.id;
+
+    document.getElementById("review-title").textContent =
+        selectedRequest.description;
+
+    const statusBadge = document.getElementById("review-status");
+    statusBadge.textContent = selectedRequest.status;
+    statusBadge.dataset.status = selectedRequest.status;
+
+    // Display the original report information.
+    document.getElementById("review-location").textContent = [
+        selectedRequest.campus,
+        selectedRequest.building,
+        selectedRequest.specific_location
+    ].filter(Boolean).join(" · ");
+
+    document.getElementById("review-category").textContent =
+        selectedRequest.category || "Not recorded";
+
+    document.getElementById("review-comments").textContent =
+        selectedRequest.additionalComments?.trim() ||
+        "No additional comments provided.";
+
+    // Show the photo only when this report has an attachment.
+    const attachment = document.getElementById("review-attachment");
+    const image = document.getElementById("review-attachment-image");
+
+    attachment.hidden = !selectedRequest.attachmentUrl;
+
+    if (selectedRequest.attachmentUrl) {
+        image.src = selectedRequest.attachmentUrl;
+    } else {
+        image.removeAttribute("src");
+    }
+
+    // Fill the final choices with the report's current values.
+    categorySelect.value = selectedRequest.category || "";
+    prioritySelect.value = selectedRequest.priority || "";
+    feedback.textContent = "";
+
+    // Resolved reports no longer need the classification controls.
+    classificationForm.hidden = selectedRequest.status === "Resolved";
+
+    // Display sample AI recommendations from the request data.
+    const recommendation = selectedRequest.aiRecommendation;
+
+    document.getElementById("review-ai-category").textContent =
+        recommendation?.category || "No recommendation available";
+
+    document.getElementById("review-ai-priority").textContent =
+        recommendation?.priority || "No recommendation available";
+
+    document.getElementById("review-ai-department").textContent =
+        recommendation?.department || "No recommendation available";
+
+    // Enable the AI button only when both suggestions match our options.
+    useAiButton.disabled = !(
+        hasOption(categorySelect, recommendation?.category) &&
+        hasOption(prioritySelect, recommendation?.priority)
+    );
+
+    // Restore the student's category without changing the priority.
+    keepStudentButton.onclick = function () {
+        categorySelect.value = selectedRequest.category || "";
+
+        feedback.textContent = categorySelect.value
+            ? "Student category selected. Review the final priority."
+            : "Choose a category from the list.";
+    };
+
+    // Copy the suggested category and priority into the final choices.
+    useAiButton.onclick = function () {
+        categorySelect.value = recommendation.category;
+        prioritySelect.value = recommendation.priority;
+
+        feedback.textContent =
+            "AI suggestions selected. You can still change the final choices.";
+    };
+
+    // Find the suggested duplicate, excluding the selected report itself.
+const duplicate = requests.find(function (request) {
+    return String(request.id) === String(selectedRequest.duplicateCandidateId) &&
+        String(request.id) !== String(selectedRequest.id);
+});
+
+const duplicateSection = document.getElementById("review-duplicate");
+const duplicateLink = document.getElementById("duplicate-report-link");
+const duplicateLocation = document.getElementById("duplicate-location");
+const confirmDuplicate = document.getElementById("confirm-duplicate");
+const dismissDuplicate = document.getElementById("dismiss-duplicate");
+const duplicateFeedback = document.getElementById("duplicate-feedback");
+
+duplicateSection.hidden = !duplicate;
+
+if (duplicate) {
+    duplicateLink.textContent =
+        `LF-${duplicate.id} · ${duplicate.description}`;
+
+    duplicateLink.href =
+        `request-details.html?id=${encodeURIComponent(duplicate.id)}`;
+
+    duplicateLocation.textContent = [
+        duplicate.campus,
+        duplicate.building,
+        duplicate.specific_location
+    ].filter(Boolean).join(" · ");
+
+    // Show the current decision whenever this report is opened.
+    function displayDuplicateDecision() {
+        const confirmed =
+            String(selectedRequest.linkedDuplicateId) === String(duplicate.id);
+
+        const dismissed =
+            selectedRequest.duplicateDismissed === true;
+
+        confirmDuplicate.disabled = confirmed;
+        dismissDuplicate.disabled = dismissed;
+
+        if (confirmed) {
+            duplicateFeedback.textContent =
+                `Linked to LF-${duplicate.id}. Both reports will continue.`;
+        } else if (dismissed) {
+            duplicateFeedback.textContent =
+                "Marked as not a duplicate.";
+        } else {
+            duplicateFeedback.textContent =
+                "Compare the reports before confirming a link.";
+        }
+    }
+
+    // Record the relationship without closing either report.
+    confirmDuplicate.onclick = function () {
+        selectedRequest.linkedDuplicateId = duplicate.id;
+        selectedRequest.duplicateDismissed = false;
+        displayDuplicateDecision();
+    };
+
+    // Dismiss the suggestion without changing either report's status.
+    dismissDuplicate.onclick = function () {
+        delete selectedRequest.linkedDuplicateId;
+        selectedRequest.duplicateDismissed = true;
+        displayDuplicateDecision();
+    };
+
+    displayDuplicateDecision();
+}
+
+// Find the assignment controls.
+const departmentSelect = document.getElementById("review-department");
+const staffSelect = document.getElementById("review-staff");
+const assignButton = document.getElementById("assign-staff-button");
+const assignmentFeedback = document.getElementById("assignment-feedback");
+
+// Show available staff from the selected department.
+function displayDepartmentStaff() {
+    staffSelect.replaceChildren();
+    assignButton.disabled = true;
+
+    const availableStaff = staffMembers.filter(function (staff) {
+        return staff.department === departmentSelect.value &&
+            staff.available;
+    });
+
+    if (!departmentSelect.value) {
+        staffSelect.add(new Option("Select a department first", ""));
+        staffSelect.disabled = true;
+        assignmentFeedback.textContent = "";
+        return;
+    }
+
+    if (availableStaff.length === 0) {
+        staffSelect.add(new Option("No staff available", ""));
+        staffSelect.disabled = true;
+        assignmentFeedback.textContent =
+            "No staff are available in this department. Keep the report pending.";
+        return;
+    }
+
+    staffSelect.disabled = false;
+    staffSelect.add(new Option("Select staff member", ""));
+
+    availableStaff.forEach(function (staff) {
+        staffSelect.add(new Option(staff.name, String(staff.id)));
+    });
+
+    assignmentFeedback.textContent = "";
+}
+
+// Restore the department when reopening a pending report.
+departmentSelect.value = selectedRequest.department || "";
+displayDepartmentStaff();
+
+departmentSelect.onchange = displayDepartmentStaff;
+
+staffSelect.onchange = function () {
+    assignButton.disabled = !staffSelect.value;
+};
+
+    // Save the final classification and department on this report.
+function saveReviewChoices() {
+    selectedRequest.category = categorySelect.value;
+    selectedRequest.priority = prioritySelect.value;
+    selectedRequest.department = departmentSelect.value;
+    selectedRequest.updatedTime = new Date().toISOString();
+}
+
+// Assign the selected staff member and update the queue.
+classificationForm.onsubmit = function (event) {
+    event.preventDefault();
+
+    if (!classificationForm.reportValidity()) {
+        return;
+    }
+
+    // Check that the selected staff member is still available
+    // and belongs to the chosen department.
+    const selectedStaff = staffMembers.find(function (staff) {
+        return String(staff.id) === staffSelect.value &&
+            staff.department === departmentSelect.value &&
+            staff.available;
+    });
+
+    if (!selectedStaff) {
+        assignmentFeedback.textContent =
+            "Select an available staff member.";
+        return;
+    }
+
+    saveReviewChoices();
+
+    selectedRequest.assignedStaffId = selectedStaff.id;
+    selectedRequest.status = "Assigned";
+
+    // Assigned reports leave the New & unassigned queue.
+    displayAdministratorIssues();
+};
+
+// Save the review without assigning a staff member.
+const pendingButton = document.getElementById("keep-pending-button");
+
+pendingButton.onclick = function () {
+    // Staff selection is not required when keeping a report pending.
+    const reviewFields = [
+        categorySelect,
+        prioritySelect,
+        departmentSelect
+    ];
+
+    for (const field of reviewFields) {
+        if (!field.reportValidity()) {
+            return;
+        }
+    }
+
+    saveReviewChoices();
+
+    selectedRequest.assignedStaffId = null;
+    selectedRequest.status = "Pending";
+
+    // Refresh the table, then reopen this pending report.
+    displayAdministratorIssues();
+
+// Find the newly created Review button for this report.
+const refreshedButton = Array.from(
+    issuesList.querySelectorAll("button[data-request-id]")
+).find(function (reviewButton) {
+    return reviewButton.dataset.requestId === String(selectedRequest.id);
+});
+
+if (refreshedButton) {
+    refreshedButton.click();
+}
+
+    assignmentFeedback.textContent =
+        "Review saved. This report is pending staff assignment.";
+};
+
+// Show resolution review only for reports marked Resolved.
+const resolutionReview =
+    document.getElementById("administrator-resolution-review");
+
+const resolutionForm =
+    document.getElementById("administrator-resolution-form");
+
+const resolutionDecision =
+    document.getElementById("review-resolution-decision");
+
+const resolutionComment =
+    document.getElementById("review-resolution-comment");
+
+const resolutionFeedback =
+    document.getElementById("resolution-review-feedback");
+
+resolutionReview.hidden = selectedRequest.status !== "Resolved";
+
+document.getElementById("review-resolution-note").textContent =
+    selectedRequest.resolutionNote || "No resolution note provided.";
+
+// Clear the previous report's review inputs.
+resolutionForm.reset();
+resolutionComment.required = false;
+resolutionComment.setCustomValidity("");
+resolutionFeedback.textContent = "";
+
+// Require an explanation when returning work to staff.
+resolutionDecision.onchange = function () {
+    resolutionComment.required =
+        resolutionDecision.value === "In Progress";
+
+    resolutionComment.setCustomValidity("");
+};
+
+resolutionComment.oninput = function () {
+    resolutionComment.setCustomValidity("");
+};
+
+// Save the administrator's decision.
+resolutionForm.onsubmit = function (event) {
+    event.preventDefault();
+
+    if (selectedRequest.status !== "Resolved") {
+        return;
+    }
+
+    const decision = resolutionDecision.value;
+    const note = resolutionComment.value.trim();
+
+    if (decision === "In Progress" && !note) {
+        resolutionComment.setCustomValidity(
+            "Explain what still needs to be fixed."
+        );
+    } else {
+        resolutionComment.setCustomValidity("");
+    }
+
+    if (!resolutionForm.reportValidity()) {
+        return;
+    }
+
+    selectedRequest.status = decision;
+    selectedRequest.updatedTime = new Date().toISOString();
+
+    // Keep a history of administrator decisions.
+    selectedRequest.resolutionReviews ??= [];
+    selectedRequest.resolutionReviews.push({
+        decision,
+        note,
+        reviewedAt: selectedRequest.updatedTime
+    });
+
+    // Add the decision to the report's updates.
+    selectedRequest.messages ??= [];
+    selectedRequest.messages.push({
+        type: "update",
+        author: "Administrator",
+        text: decision === "Closed"
+            ? "Report closed." + (note ? " " + note : "")
+            : "Returned for more work: " + note,
+        postedAt: selectedRequest.updatedTime,
+        needsReply: false,
+        replies: []
+    });
+
+    // Closed and returned reports leave the Ready to close queue.
+    displayAdministratorIssues();
+};
+
+    // Show the review after filling in its contents.
+    reviewSection.hidden = false;
+});
+
+// Prevent the unfinished classification form from reloading the page.
+classificationForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+});
+
+// Fill the queue when the page loads.
+displayAdministratorIssues();

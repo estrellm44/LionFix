@@ -26,7 +26,14 @@ if (request) {
         request.updatedTime || request.createdTime || "Not recorded";
     document.getElementById("detail-comments").textContent =
         request.additionalComments?.trim() || "No additional comments provided.";
+        const attachment = document.getElementById("staff-attachment");
 
+        if (attachment && request.attachmentUrl) {
+            const image = document.getElementById("staff-attachment-image");
+            image.src = request.attachmentUrl;
+            attachment.hidden = false;
+        }
+        
     // Define the progress steps and find the request's current step.
     const statuses = document.body.dataset.view === "staff"
     ? ["Submitted", "Pending", "Assigned", "In Progress", "Resolved", "Closed"]
@@ -279,6 +286,14 @@ document.getElementById("detail-last-update").textContent =
         resolveButton.hidden = true;
         noteInput.focus();
     });
+
+    const cancelButton = document.getElementById("staff-cancel-resolution");
+
+cancelButton.addEventListener("click", function () {
+    resolutionForm.hidden = true;
+    resolveButton.hidden = false;
+    resolveButton.focus();
+});
 
     resolutionForm.addEventListener("submit", function (event) {
         event.preventDefault();
