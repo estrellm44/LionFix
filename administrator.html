@@ -7,35 +7,16 @@
     <title>Administrator Dashboard | LionFix</title>
 
     <link rel="stylesheet" href="style.css">
+    <script src="header.js" defer></script>
+    <script src="notifications.js" defer></script>
     <script src="requests.js" defer></script>
     <script src="staff-member.js" defer></script>
     <script src="administrator-dashboard.js" defer></script>
 </head>
 
 <body>
-    <header class="website-header">
-        <a href="index.html" class="logo" aria-label="LionFix home">LF</a>
-
-        <div class="app-name">
-            <p class="site-name">LionFix</p>
-            <p>Campus Issue Portal</p>
-        </div>
-
-        <button type="button" aria-label="Notifications">
-            <svg
-                width="24"
-                height="24"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                aria-hidden="true"
-            >
-                <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
-                <path d="M10 21h4"/>
-            </svg>
-        </button>
-    </header>
+    <!-- Filled by header.js -->
+    <header id="site-header" class="website-header"></header>
 
     <nav class="main-navigation">
         <a href="index.html">Student</a>
@@ -47,9 +28,38 @@
     <main class="administrator-page">
         <header class="administrator-intro">
             <p class="heading-label">Administrator workspace</p>
-            <h1>Report review</h1>
-            <p>Review incoming reports, assign staff, and close resolved issues.</p>
         </header>
+
+        <!-- Summarize the reports currently loaded in the prototype. -->
+<section class="issue-details-card" aria-labelledby="analytics-heading">
+    <h2 id="analytics-heading">Analytics overview</h2>
+    <p>Summary of all currently loaded reports.</p>
+
+    <dl class="issue-details-grid">
+        <div>
+            <dt>Total reports</dt>
+            <dd id="analytics-total">0</dd>
+        </div>
+
+        <div>
+            <dt>Awaiting assignment</dt>
+            <dd id="analytics-unassigned">0</dd>
+        </div>
+
+        <div>
+            <dt>Ready to close</dt>
+            <dd id="analytics-resolved">0</dd>
+        </div>
+
+        <div>
+            <dt>Closed reports</dt>
+            <dd id="analytics-closed">0</dd>
+        </div>
+    </dl>
+</section>
+
+<h1>Report review</h1>
+            <p>Review incoming reports, assign staff, and close resolved issues.</p>
 
         <!-- Switch between reports awaiting assignment and resolved reports. -->
         <div
@@ -301,6 +311,112 @@
     </form>
 </section>
         </section>
+
+        <!-- Display staff accounts available to administrators. -->
+        <details class="issue-details-card staff-accounts-dropdown">
+            <summary>Manage staff accounts`</summary>  
+    <p>Review staff accounts and their departments.</p>
+
+    <!-- Collect information for a new staff account. -->
+    <form id="create-staff-form">
+        <h3>Create staff account</h3>
+
+        <div class="form-field">
+        <label for="new-staff-name">Full name</label>
+        <input
+            type="text"
+            id="new-staff-name"
+            name="name"
+            required
+        >
+        </div>
+
+        <div class="form-field">
+            <label for="new-staff-email">Email</label>
+        <input
+            type="email"
+            id="new-staff-email"
+            name="email"
+            required
+        >
+        </div>
+
+        <div class="form-field">
+        <label for="new-staff-department">Department</label>
+        <select id="new-staff-department" name="department" required>
+            <option value="">Select department</option>
+            <option value="Facilities">Facilities</option>
+            <option value="Technology">Technology</option>
+            <option value="Campus Safety">Campus Safety</option>
+        </select>
+        </div>
+
+        <button type="submit">Create staff account</button>
+
+        <p id="create-staff-feedback" role="status"></p>
+    
+    </form>
+
+<!-- Edit the staff account selected from the table. -->
+<form id="edit-staff-form" hidden>
+    <h3>Edit staff account</h3>
+
+    <div class="form-field">
+        <label for="edit-staff-name">Full name</label>
+        <input
+            type="text"
+            id="edit-staff-name"
+            name="name"
+            required
+        >
+    </div>
+
+    <div class="form-field">
+        <label for="edit-staff-email">Email</label>
+        <input
+            type="email"
+            id="edit-staff-email"
+            name="email"
+            required
+        >
+    </div>
+
+    <div class="form-field">
+        <label for="edit-staff-department">Department</label>
+        <select id="edit-staff-department" name="department" required>
+            <option value="">Select department</option>
+            <option value="Facilities">Facilities</option>
+            <option value="Technology">Technology</option>
+            <option value="Campus Safety">Campus Safety</option>
+        </select>
+    </div>
+
+    <button type="submit">Save changes</button>
+    <button type="button" id="cancel-staff-edit">Cancel</button>
+
+    <p id="edit-staff-feedback" role="status"></p>
+</form>
+
+<div class="staff-accounts-table-wrap">
+    <table class="administrator-table">
+        <caption>Staff accounts</caption>
+
+        <thead>
+            <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Department</th>
+                <th scope="col">Availability</th>
+                <th scope="col">Account status</th>
+                <th scope="col">Action</th>
+            </tr>
+        </thead>
+
+        <tbody id="administrator-users-list"></tbody>
+    </table>
+
+</div>
+        </details>
+
     </main>
 </body>
 </html>

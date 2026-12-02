@@ -51,7 +51,7 @@ function displayRequests() {
         const meta = document.createElement("p");
         meta.className = "issue-card-meta";
         meta.textContent =
-            `Issue ${request.id} · ${request.category || "Not assigned yet"}`;
+            `LF - ${request.id} · ${request.category || "Not assigned yet"}`;
 
         // Reuse the title row and status badge styles from the details page.
         const titleRow = document.createElement("div");

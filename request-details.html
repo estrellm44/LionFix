@@ -1,119 +1,97 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        <title>Request Details | LionFix</title>
+    <title>Request Details | LionFix</title>
 
-        <link rel="stylesheet" href="style.css">
-        <script src="requests.js" defer></script>
-        <script src="request-details.js" defer></script>
-    </head>
+    <link rel="stylesheet" href="style.css">
 
-    <body>
-        <header class="website-header">
-            <a href="index.html" class="logo" aria-label="LionFix home">LF</a>
-    
-            <div class="app-name">
-                <p class="site-name">LionFix</p>
-                <p>Campus Issue Portal</p>
-            </div>
-    
-            <button type="button" aria-label="Notifications">
-                <svg
-                    width="24"
-                    height="24"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    aria-hidden="true"
-                >
-                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/>
-                    <path d="M10 21h4"/>
-                </svg>
-            </button>
-        </header>
-    
-        <nav class="main-navigation">
-            <a href="index.html">Student</a>
-            <a href="report-issue.html">Report Issue</a>
-            <a href="staff.html">Staff</a>
-            <a href="administrator.html" >Administrator</a>
-        </nav>
+    <script src="header.js" defer></script>
+    <script src="notifications.js" defer></script>
+    <script src="requests.js" defer></script>
+    <script src="request-details.js" defer></script>
+</head>
 
-        <main class="student-page">
-            <a class="dashboard-back" href="index.html">← Back to dashboard</a>
-        
-            <p id="request-not-found" hidden>Request not found.</p>
+<body>
+    <!-- Filled by header.js -->
+    <header id="site-header" class="website-header"></header>
 
-            <div id="request-details" hidden>
-                <header class="issue-heading">
-                    <p class="heading-label">Issue <span id="detail-id"></span></p>
-            
-                    <div class="issue-heading-row">
-                        <h1 id="detail-description"></h1>
-                        <span id="detail-status" class="issue-status"></span>
+    <nav class="main-navigation">
+        <a href="index.html" aria-current="page">Student</a>
+        <a href="report-issue.html">Report Issue</a>
+        <a href="staff.html">Staff</a>
+        <a href="administrator.html">Administrator</a>
+    </nav>
+
+    <main class="student-page">
+        <a class="dashboard-back" href="index.html">
+            ← Back to dashboard
+        </a>
+
+        <!-- Show this message when the URL does not match a report. -->
+        <p id="request-not-found" hidden>Request not found.</p>
+
+        <!-- JavaScript fills in and then reveals the selected report. -->
+        <div id="request-details" hidden>
+            <header class="issue-heading">
+                <p class="heading-label">
+                    Issue LF-<span id="detail-id"></span>
+                </p>
+
+                <div class="issue-heading-row">
+                    <h1 id="detail-description"></h1>
+                    <span id="detail-status" class="issue-status"></span>
+                </div>
+            </header>
+
+            <section class="issue-details-card">
+                <h2>Issue details</h2>
+
+                <dl class="issue-details-grid">
+                    <div>
+                        <dt>Category</dt>
+                        <dd id="detail-category"></dd>
                     </div>
-                </header>
-            
-                <section class="issue-details-card">
-                    <h2>Issue details</h2>
-            
-                    <dl class="issue-details-grid">
-                        <div>
-                            <dt>Category</dt>
-                            <dd id="detail-category"></dd>
-                        </div>
-            
-                        <div>
-                            <dt>Location</dt>
-                            <dd id="detail-location"></dd>
-                        </div>
-            
-                        <div>
-                            <dt>Time observed</dt>
-                            <dd id="detail-observed"></dd>
-                        </div>
-            
-                        <div>
-                            <dt>Last update</dt>
-                            <dd id="detail-last-update"></dd>
-                        </div>
-            
-                        <div class="issue-details-description">
-                            <dt>Additional comments</dt>
-                            <dd id="detail-comments"></dd>
-                        </div>
-                    </dl>
-                </section>
 
-                <section class="issue-details-card">
-                    <h2>Status progress</h2>
-
-                    <ol id="status-progress" class="status-progress"></ol>
-                </section>
-
-                <section class="issue-details-card">
-                    <h2>Update and messages</h2>
-
-                    <div class="issue-messages">
-                        <p id="messages-empty">No updates or messages</p>
-                        <ul id="messages-list" hidden></ul>
-
-                        <details id="reply-dropdown" hidden>
-                            <form id="reply-form">
-                                <label for="reply-message">Your reply</label>
-                                <textarea name="reply-message" id="reply-message" rows="4" placeholder="Provide requested details" required></textarea>
-    
-                                <button type="submit">Reply</button>
-                            </form>
-                        </details>
-                        
+                    <div>
+                        <dt>Location</dt>
+                        <dd id="detail-location"></dd>
                     </div>
-                </section>
-            </div>
-        </main>
-    </body>
+
+                    <div>
+                        <dt>Time observed</dt>
+                        <dd id="detail-observed"></dd>
+                    </div>
+
+                    <div>
+                        <dt>Last update</dt>
+                        <dd id="detail-last-update"></dd>
+                    </div>
+
+                    <div class="issue-details-description">
+                        <dt>Additional comments</dt>
+                        <dd id="detail-comments"></dd>
+                    </div>
+                </dl>
+            </section>
+
+            <section class="issue-details-card">
+                <h2>Status progress</h2>
+
+                <ol id="status-progress" class="status-progress"></ol>
+            </section>
+
+            <section class="issue-details-card">
+                <h2>Updates and messages</h2>
+
+                <div class="issue-messages">
+                    <p id="messages-empty">No updates or messages.</p>
+                    <ul id="messages-list" hidden></ul>
+                </div>
+            </section>
+        </div>
+    </main>
+</body>
 </html>

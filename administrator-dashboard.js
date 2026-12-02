@@ -33,6 +33,8 @@ function hasOption(select, value) {
 
 // Display reports belonging to the selected queue.
 function displayAdministratorIssues() {
+    displayAnalytics();
+    
     issuesList.replaceChildren();
 
     // Hide the previous report when switching queues.
@@ -283,7 +285,8 @@ function displayDepartmentStaff() {
 
     const availableStaff = staffMembers.filter(function (staff) {
         return staff.department === departmentSelect.value &&
-            staff.available;
+            staff.available &&
+            staff.active;
     });
 
     if (!departmentSelect.value) {
@@ -342,7 +345,8 @@ classificationForm.onsubmit = function (event) {
     const selectedStaff = staffMembers.find(function (staff) {
         return String(staff.id) === staffSelect.value &&
             staff.department === departmentSelect.value &&
-            staff.available;
+            staff.available &&
+            staff.active;
     });
 
     if (!selectedStaff) {
@@ -501,3 +505,235 @@ classificationForm.addEventListener("submit", function (event) {
 
 // Fill the queue when the page loads.
 displayAdministratorIssues();
+
+// Display the sample staff accounts.
+const usersList = document.getElementById("administrator-users-list");
+
+// Display staff accounts and allow administrators to change account status.
+function displayStaffAccounts() {
+    usersList.replaceChildren();
+
+    staffMembers.forEach(function (staff) {
+        const row = usersList.insertRow();
+
+        const nameCell = document.createElement("th");
+        nameCell.scope = "row";
+        nameCell.textContent = staff.name;
+        row.appendChild(nameCell);
+
+        row.insertCell().textContent =
+            staff.department || "No department";
+
+        row.insertCell().textContent =
+            staff.available ? "Available" : "Unavailable";
+
+        row.insertCell().textContent =
+            staff.active ? "Active" : "Inactive";
+
+        const toggleButton = document.createElement("button");
+        toggleButton.type = "button";
+        toggleButton.textContent =
+            staff.active ? "Deactivate" : "Activate";
+
+        toggleButton.setAttribute(
+            "aria-label",
+            `${toggleButton.textContent} account for ${staff.name}`
+        );
+
+        toggleButton.addEventListener("click", function () {
+            // Reverse the account's active state.
+            staff.active = !staff.active;
+            displayStaffAccounts();
+
+            // Refresh assignment choices if a report is open.
+            const departmentSelect =
+                document.getElementById("review-department");
+
+            departmentSelect.dispatchEvent(new Event("change"));
+        });
+
+        // Keep both account actions in the same table cell.
+const actionCell = row.insertCell();
+
+const editButton = document.createElement("button");
+editButton.type = "button";
+editButton.textContent = "Edit";
+editButton.setAttribute("aria-label", `Edit account for ${staff.name}`);
+
+editButton.addEventListener("click", function () {
+    openStaffEditor(staff);
+});
+
+actionCell.append(editButton, " ", toggleButton);
+    });
+}
+
+displayStaffAccounts();
+
+// Add a sample staff account without reloading the page.
+const createStaffForm = document.getElementById("create-staff-form");
+const createStaffFeedback = document.getElementById("create-staff-feedback");
+
+createStaffForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+
+    const nameInput = document.getElementById("new-staff-name");
+    const emailInput = document.getElementById("new-staff-email");
+    const departmentInput = document.getElementById("new-staff-department");
+
+    const name = nameInput.value.trim();
+    const email = emailInput.value.trim().toLowerCase();
+
+    if (!name) {
+        createStaffFeedback.textContent = "Enter a staff member's name.";
+        nameInput.focus();
+        return;
+    }
+
+    // Prevent two sample accounts from using the same email.
+    const emailExists = staffMembers.some(function (staff) {
+        return staff.email?.trim().toLowerCase() === email;
+    });
+
+    if (emailExists) {
+        createStaffFeedback.textContent =
+            "An account with this email already exists.";
+        emailInput.focus();
+        return;
+    }
+
+    // Choose an ID above the highest existing staff ID.
+    const nextId = staffMembers.reduce(function (highestId, staff) {
+        return Math.max(highestId, Number(staff.id));
+    }, 0) + 1;
+
+    staffMembers.push({
+        id: nextId,
+        name,
+        email,
+        department: departmentInput.value,
+        available: true,
+        active: true
+    });
+
+    displayStaffAccounts();
+
+    // Refresh the assignment dropdown if a report is open.
+    document.getElementById("review-department")
+        .dispatchEvent(new Event("change"));
+
+    createStaffForm.reset();
+    createStaffFeedback.textContent = `Staff account added for ${name}.`;
+});
+
+// Track the staff account currently being edited.
+let editingStaffId = null;
+
+const editStaffForm = document.getElementById("edit-staff-form");
+const editStaffName = document.getElementById("edit-staff-name");
+const editStaffEmail = document.getElementById("edit-staff-email");
+const editStaffDepartment =
+    document.getElementById("edit-staff-department");
+const editStaffFeedback =
+    document.getElementById("edit-staff-feedback");
+
+// Fill the editor with the selected account's information.
+function openStaffEditor(staff) {
+    editingStaffId = staff.id;
+
+    editStaffName.value = staff.name;
+    editStaffEmail.value = staff.email || "";
+    editStaffDepartment.value = staff.department || "";
+    editStaffFeedback.textContent = "";
+
+    editStaffForm.hidden = false;
+    editStaffName.focus();
+}
+
+// Close the editor without changing the account.
+document.getElementById("cancel-staff-edit")
+    .addEventListener("click", function () {
+        editingStaffId = null;
+        editStaffForm.reset();
+        editStaffForm.hidden = true;
+    });
+
+// Validate and save changes to the selected account.
+editStaffForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+
+    const staff = staffMembers.find(function (member) {
+        return member.id === editingStaffId;
+    });
+
+    if (!staff) {
+        editStaffFeedback.textContent = "Staff account not found.";
+        return;
+    }
+
+    const name = editStaffName.value.trim();
+    const email = editStaffEmail.value.trim().toLowerCase();
+
+    if (!name) {
+        editStaffFeedback.textContent = "Enter a staff member's name.";
+        editStaffName.focus();
+        return;
+    }
+
+    // Exclude this account when checking for an existing email.
+    const emailExists = staffMembers.some(function (member) {
+        return member.id !== editingStaffId &&
+            member.email?.trim().toLowerCase() === email;
+    });
+
+    if (emailExists) {
+        editStaffFeedback.textContent =
+            "Another account already uses this email.";
+        editStaffEmail.focus();
+        return;
+    }
+
+    staff.name = name;
+    staff.email = email;
+    staff.department = editStaffDepartment.value;
+
+    displayStaffAccounts();
+
+    // Refresh the staff choices for the report currently open.
+    document.getElementById("review-department")
+        .dispatchEvent(new Event("change"));
+
+    editStaffFeedback.textContent = `Changes saved for ${name}.`;
+});
+
+// Calculate report totals from the current request data.
+function displayAnalytics() {
+    const unassigned = requests.filter(function (request) {
+        return (
+            request.status === "Submitted" ||
+            request.status === "Pending"
+        ) && request.assignedStaffId == null;
+    }).length;
+
+    const resolved = requests.filter(function (request) {
+        return request.status === "Resolved";
+    }).length;
+
+    const closed = requests.filter(function (request) {
+        return request.status === "Closed";
+    }).length;
+
+    document.getElementById("analytics-total").textContent =
+        requests.length;
+
+    document.getElementById("analytics-unassigned").textContent =
+        unassigned;
+
+    document.getElementById("analytics-resolved").textContent =
+        resolved;
+
+    document.getElementById("analytics-closed").textContent =
+        closed;
+}
+
+displayAnalytics();

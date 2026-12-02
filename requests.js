@@ -4,7 +4,7 @@ const requests = [
         //Sample request
         id: 1,
         description: "Broken light in entrance",
-        category: "Electrical",
+        category: "Safety",
         campus: "Main campus",
         building: "Library",
         specific_location: "Front Entrance",
@@ -18,6 +18,7 @@ const requests = [
         },
 
         duplicateCandidateId: 2,
+        attachmentUrl: "Light.png",
     },
 
     {
@@ -92,7 +93,7 @@ const requests = [
     {
         id: 5,
         description: "Broken light in entrance",
-        category: "Electrical",
+        category: "Technology",
         campus: "Main campus",
         building: "Library",
         specific_location: "Front Entrance",
