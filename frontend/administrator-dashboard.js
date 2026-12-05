@@ -34,7 +34,7 @@ function hasOption(select, value) {
 // Display reports belonging to the selected queue.
 function displayAdministratorIssues() {
     displayAnalytics();
-    
+
     issuesList.replaceChildren();
 
     // Hide the previous report when switching queues.
@@ -205,294 +205,294 @@ issuesList.addEventListener("click", function (event) {
     };
 
     // Find the suggested duplicate, excluding the selected report itself.
-const duplicate = requests.find(function (request) {
-    return String(request.id) === String(selectedRequest.duplicateCandidateId) &&
-        String(request.id) !== String(selectedRequest.id);
-});
+    const duplicate = requests.find(function (request) {
+        return String(request.id) === String(selectedRequest.duplicateCandidateId) &&
+            String(request.id) !== String(selectedRequest.id);
+    });
 
-const duplicateSection = document.getElementById("review-duplicate");
-const duplicateLink = document.getElementById("duplicate-report-link");
-const duplicateLocation = document.getElementById("duplicate-location");
-const confirmDuplicate = document.getElementById("confirm-duplicate");
-const dismissDuplicate = document.getElementById("dismiss-duplicate");
-const duplicateFeedback = document.getElementById("duplicate-feedback");
+    const duplicateSection = document.getElementById("review-duplicate");
+    const duplicateLink = document.getElementById("duplicate-report-link");
+    const duplicateLocation = document.getElementById("duplicate-location");
+    const confirmDuplicate = document.getElementById("confirm-duplicate");
+    const dismissDuplicate = document.getElementById("dismiss-duplicate");
+    const duplicateFeedback = document.getElementById("duplicate-feedback");
 
-duplicateSection.hidden = !duplicate;
+    duplicateSection.hidden = !duplicate;
 
-if (duplicate) {
-    duplicateLink.textContent =
-        `LF-${duplicate.id} · ${duplicate.description}`;
+    if (duplicate) {
+        duplicateLink.textContent =
+            `LF-${duplicate.id} · ${duplicate.description}`;
 
-    duplicateLink.href =
-        `request-details.html?id=${encodeURIComponent(duplicate.id)}`;
+        duplicateLink.href =
+            `request-details.html?id=${encodeURIComponent(duplicate.id)}`;
 
-    duplicateLocation.textContent = [
-        duplicate.campus,
-        duplicate.building,
-        duplicate.specific_location
-    ].filter(Boolean).join(" · ");
+        duplicateLocation.textContent = [
+            duplicate.campus,
+            duplicate.building,
+            duplicate.specific_location
+        ].filter(Boolean).join(" · ");
 
-    // Show the current decision whenever this report is opened.
-    function displayDuplicateDecision() {
-        const confirmed =
-            String(selectedRequest.linkedDuplicateId) === String(duplicate.id);
+        // Show the current decision whenever this report is opened.
+        function displayDuplicateDecision() {
+            const confirmed =
+                String(selectedRequest.linkedDuplicateId) === String(duplicate.id);
 
-        const dismissed =
-            selectedRequest.duplicateDismissed === true;
+            const dismissed =
+                selectedRequest.duplicateDismissed === true;
 
-        confirmDuplicate.disabled = confirmed;
-        dismissDuplicate.disabled = dismissed;
+            confirmDuplicate.disabled = confirmed;
+            dismissDuplicate.disabled = dismissed;
 
-        if (confirmed) {
-            duplicateFeedback.textContent =
-                `Linked to LF-${duplicate.id}. Both reports will continue.`;
-        } else if (dismissed) {
-            duplicateFeedback.textContent =
-                "Marked as not a duplicate.";
-        } else {
-            duplicateFeedback.textContent =
-                "Compare the reports before confirming a link.";
+            if (confirmed) {
+                duplicateFeedback.textContent =
+                    `Linked to LF-${duplicate.id}. Both reports will continue.`;
+            } else if (dismissed) {
+                duplicateFeedback.textContent =
+                    "Marked as not a duplicate.";
+            } else {
+                duplicateFeedback.textContent =
+                    "Compare the reports before confirming a link.";
+            }
         }
-    }
 
-    // Record the relationship without closing either report.
-    confirmDuplicate.onclick = function () {
-        selectedRequest.linkedDuplicateId = duplicate.id;
-        selectedRequest.duplicateDismissed = false;
+        // Record the relationship without closing either report.
+        confirmDuplicate.onclick = function () {
+            selectedRequest.linkedDuplicateId = duplicate.id;
+            selectedRequest.duplicateDismissed = false;
+            displayDuplicateDecision();
+        };
+
+        // Dismiss the suggestion without changing either report's status.
+        dismissDuplicate.onclick = function () {
+            delete selectedRequest.linkedDuplicateId;
+            selectedRequest.duplicateDismissed = true;
+            displayDuplicateDecision();
+        };
+
         displayDuplicateDecision();
-    };
-
-    // Dismiss the suggestion without changing either report's status.
-    dismissDuplicate.onclick = function () {
-        delete selectedRequest.linkedDuplicateId;
-        selectedRequest.duplicateDismissed = true;
-        displayDuplicateDecision();
-    };
-
-    displayDuplicateDecision();
-}
-
-// Find the assignment controls.
-const departmentSelect = document.getElementById("review-department");
-const staffSelect = document.getElementById("review-staff");
-const assignButton = document.getElementById("assign-staff-button");
-const assignmentFeedback = document.getElementById("assignment-feedback");
-
-// Show available staff from the selected department.
-function displayDepartmentStaff() {
-    staffSelect.replaceChildren();
-    assignButton.disabled = true;
-
-    const availableStaff = staffMembers.filter(function (staff) {
-        return staff.department === departmentSelect.value &&
-            staff.available &&
-            staff.active;
-    });
-
-    if (!departmentSelect.value) {
-        staffSelect.add(new Option("Select a department first", ""));
-        staffSelect.disabled = true;
-        assignmentFeedback.textContent = "";
-        return;
     }
 
-    if (availableStaff.length === 0) {
-        staffSelect.add(new Option("No staff available", ""));
-        staffSelect.disabled = true;
-        assignmentFeedback.textContent =
-            "No staff are available in this department. Keep the report pending.";
-        return;
-    }
+    // Find the assignment controls.
+    const departmentSelect = document.getElementById("review-department");
+    const staffSelect = document.getElementById("review-staff");
+    const assignButton = document.getElementById("assign-staff-button");
+    const assignmentFeedback = document.getElementById("assignment-feedback");
 
-    staffSelect.disabled = false;
-    staffSelect.add(new Option("Select staff member", ""));
+    // Show available staff from the selected department.
+    function displayDepartmentStaff() {
+        staffSelect.replaceChildren();
+        assignButton.disabled = true;
 
-    availableStaff.forEach(function (staff) {
-        staffSelect.add(new Option(staff.name, String(staff.id)));
-    });
+        const availableStaff = staffMembers.filter(function (staff) {
+            return staff.department === departmentSelect.value &&
+                staff.available &&
+                staff.active;
+        });
 
-    assignmentFeedback.textContent = "";
-}
-
-// Restore the department when reopening a pending report.
-departmentSelect.value = selectedRequest.department || "";
-displayDepartmentStaff();
-
-departmentSelect.onchange = displayDepartmentStaff;
-
-staffSelect.onchange = function () {
-    assignButton.disabled = !staffSelect.value;
-};
-
-    // Save the final classification and department on this report.
-function saveReviewChoices() {
-    selectedRequest.category = categorySelect.value;
-    selectedRequest.priority = prioritySelect.value;
-    selectedRequest.department = departmentSelect.value;
-    selectedRequest.updatedTime = new Date().toISOString();
-}
-
-// Assign the selected staff member and update the queue.
-classificationForm.onsubmit = function (event) {
-    event.preventDefault();
-
-    if (!classificationForm.reportValidity()) {
-        return;
-    }
-
-    // Check that the selected staff member is still available
-    // and belongs to the chosen department.
-    const selectedStaff = staffMembers.find(function (staff) {
-        return String(staff.id) === staffSelect.value &&
-            staff.department === departmentSelect.value &&
-            staff.available &&
-            staff.active;
-    });
-
-    if (!selectedStaff) {
-        assignmentFeedback.textContent =
-            "Select an available staff member.";
-        return;
-    }
-
-    saveReviewChoices();
-
-    selectedRequest.assignedStaffId = selectedStaff.id;
-    selectedRequest.status = "Assigned";
-
-    // Assigned reports leave the New & unassigned queue.
-    displayAdministratorIssues();
-};
-
-// Save the review without assigning a staff member.
-const pendingButton = document.getElementById("keep-pending-button");
-
-pendingButton.onclick = function () {
-    // Staff selection is not required when keeping a report pending.
-    const reviewFields = [
-        categorySelect,
-        prioritySelect,
-        departmentSelect
-    ];
-
-    for (const field of reviewFields) {
-        if (!field.reportValidity()) {
+        if (!departmentSelect.value) {
+            staffSelect.add(new Option("Select a department first", ""));
+            staffSelect.disabled = true;
+            assignmentFeedback.textContent = "";
             return;
         }
+
+        if (availableStaff.length === 0) {
+            staffSelect.add(new Option("No staff available", ""));
+            staffSelect.disabled = true;
+            assignmentFeedback.textContent =
+                "No staff are available in this department. Keep the report pending.";
+            return;
+        }
+
+        staffSelect.disabled = false;
+        staffSelect.add(new Option("Select staff member", ""));
+
+        availableStaff.forEach(function (staff) {
+            staffSelect.add(new Option(staff.name, String(staff.id)));
+        });
+
+        assignmentFeedback.textContent = "";
     }
 
-    saveReviewChoices();
+    // Restore the department when reopening a pending report.
+    departmentSelect.value = selectedRequest.department || "";
+    displayDepartmentStaff();
 
-    selectedRequest.assignedStaffId = null;
-    selectedRequest.status = "Pending";
+    departmentSelect.onchange = displayDepartmentStaff;
 
-    // Refresh the table, then reopen this pending report.
-    displayAdministratorIssues();
+    staffSelect.onchange = function () {
+        assignButton.disabled = !staffSelect.value;
+    };
 
-// Find the newly created Review button for this report.
-const refreshedButton = Array.from(
-    issuesList.querySelectorAll("button[data-request-id]")
-).find(function (reviewButton) {
-    return reviewButton.dataset.requestId === String(selectedRequest.id);
-});
-
-if (refreshedButton) {
-    refreshedButton.click();
-}
-
-    assignmentFeedback.textContent =
-        "Review saved. This report is pending staff assignment.";
-};
-
-// Show resolution review only for reports marked Resolved.
-const resolutionReview =
-    document.getElementById("administrator-resolution-review");
-
-const resolutionForm =
-    document.getElementById("administrator-resolution-form");
-
-const resolutionDecision =
-    document.getElementById("review-resolution-decision");
-
-const resolutionComment =
-    document.getElementById("review-resolution-comment");
-
-const resolutionFeedback =
-    document.getElementById("resolution-review-feedback");
-
-resolutionReview.hidden = selectedRequest.status !== "Resolved";
-
-document.getElementById("review-resolution-note").textContent =
-    selectedRequest.resolutionNote || "No resolution note provided.";
-
-// Clear the previous report's review inputs.
-resolutionForm.reset();
-resolutionComment.required = false;
-resolutionComment.setCustomValidity("");
-resolutionFeedback.textContent = "";
-
-// Require an explanation when returning work to staff.
-resolutionDecision.onchange = function () {
-    resolutionComment.required =
-        resolutionDecision.value === "In Progress";
-
-    resolutionComment.setCustomValidity("");
-};
-
-resolutionComment.oninput = function () {
-    resolutionComment.setCustomValidity("");
-};
-
-// Save the administrator's decision.
-resolutionForm.onsubmit = function (event) {
-    event.preventDefault();
-
-    if (selectedRequest.status !== "Resolved") {
-        return;
+    // Save the final classification and department on this report.
+    function saveReviewChoices() {
+        selectedRequest.category = categorySelect.value;
+        selectedRequest.priority = prioritySelect.value;
+        selectedRequest.department = departmentSelect.value;
+        selectedRequest.updatedTime = new Date().toISOString();
     }
 
-    const decision = resolutionDecision.value;
-    const note = resolutionComment.value.trim();
+    // Assign the selected staff member and update the queue.
+    classificationForm.onsubmit = function (event) {
+        event.preventDefault();
 
-    if (decision === "In Progress" && !note) {
-        resolutionComment.setCustomValidity(
-            "Explain what still needs to be fixed."
-        );
-    } else {
+        if (!classificationForm.reportValidity()) {
+            return;
+        }
+
+        // Check that the selected staff member is still available
+        // and belongs to the chosen department.
+        const selectedStaff = staffMembers.find(function (staff) {
+            return String(staff.id) === staffSelect.value &&
+                staff.department === departmentSelect.value &&
+                staff.available &&
+                staff.active;
+        });
+
+        if (!selectedStaff) {
+            assignmentFeedback.textContent =
+                "Select an available staff member.";
+            return;
+        }
+
+        saveReviewChoices();
+
+        selectedRequest.assignedStaffId = selectedStaff.id;
+        selectedRequest.status = "Assigned";
+
+        // Assigned reports leave the New & unassigned queue.
+        displayAdministratorIssues();
+    };
+
+    // Save the review without assigning a staff member.
+    const pendingButton = document.getElementById("keep-pending-button");
+
+    pendingButton.onclick = function () {
+        // Staff selection is not required when keeping a report pending.
+        const reviewFields = [
+            categorySelect,
+            prioritySelect,
+            departmentSelect
+        ];
+
+        for (const field of reviewFields) {
+            if (!field.reportValidity()) {
+                return;
+            }
+        }
+
+        saveReviewChoices();
+
+        selectedRequest.assignedStaffId = null;
+        selectedRequest.status = "Pending";
+
+        // Refresh the table, then reopen this pending report.
+        displayAdministratorIssues();
+
+        // Find the newly created Review button for this report.
+        const refreshedButton = Array.from(
+            issuesList.querySelectorAll("button[data-request-id]")
+        ).find(function (reviewButton) {
+            return reviewButton.dataset.requestId === String(selectedRequest.id);
+        });
+
+        if (refreshedButton) {
+            refreshedButton.click();
+        }
+
+        assignmentFeedback.textContent =
+            "Review saved. This report is pending staff assignment.";
+    };
+
+    // Show resolution review only for reports marked Resolved.
+    const resolutionReview =
+        document.getElementById("administrator-resolution-review");
+
+    const resolutionForm =
+        document.getElementById("administrator-resolution-form");
+
+    const resolutionDecision =
+        document.getElementById("review-resolution-decision");
+
+    const resolutionComment =
+        document.getElementById("review-resolution-comment");
+
+    const resolutionFeedback =
+        document.getElementById("resolution-review-feedback");
+
+    resolutionReview.hidden = selectedRequest.status !== "Resolved";
+
+    document.getElementById("review-resolution-note").textContent =
+        selectedRequest.resolutionNote || "No resolution note provided.";
+
+    // Clear the previous report's review inputs.
+    resolutionForm.reset();
+    resolutionComment.required = false;
+    resolutionComment.setCustomValidity("");
+    resolutionFeedback.textContent = "";
+
+    // Require an explanation when returning work to staff.
+    resolutionDecision.onchange = function () {
+        resolutionComment.required =
+            resolutionDecision.value === "In Progress";
+
         resolutionComment.setCustomValidity("");
-    }
+    };
 
-    if (!resolutionForm.reportValidity()) {
-        return;
-    }
+    resolutionComment.oninput = function () {
+        resolutionComment.setCustomValidity("");
+    };
 
-    selectedRequest.status = decision;
-    selectedRequest.updatedTime = new Date().toISOString();
+    // Save the administrator's decision.
+    resolutionForm.onsubmit = function (event) {
+        event.preventDefault();
 
-    // Keep a history of administrator decisions.
-    selectedRequest.resolutionReviews ??= [];
-    selectedRequest.resolutionReviews.push({
-        decision,
-        note,
-        reviewedAt: selectedRequest.updatedTime
-    });
+        if (selectedRequest.status !== "Resolved") {
+            return;
+        }
 
-    // Add the decision to the report's updates.
-    selectedRequest.messages ??= [];
-    selectedRequest.messages.push({
-        type: "update",
-        author: "Administrator",
-        text: decision === "Closed"
-            ? "Report closed." + (note ? " " + note : "")
-            : "Returned for more work: " + note,
-        postedAt: selectedRequest.updatedTime,
-        needsReply: false,
-        replies: []
-    });
+        const decision = resolutionDecision.value;
+        const note = resolutionComment.value.trim();
 
-    // Closed and returned reports leave the Ready to close queue.
-    displayAdministratorIssues();
-};
+        if (decision === "In Progress" && !note) {
+            resolutionComment.setCustomValidity(
+                "Explain what still needs to be fixed."
+            );
+        } else {
+            resolutionComment.setCustomValidity("");
+        }
+
+        if (!resolutionForm.reportValidity()) {
+            return;
+        }
+
+        selectedRequest.status = decision;
+        selectedRequest.updatedTime = new Date().toISOString();
+
+        // Keep a history of administrator decisions.
+        selectedRequest.resolutionReviews ??= [];
+        selectedRequest.resolutionReviews.push({
+            decision,
+            note,
+            reviewedAt: selectedRequest.updatedTime
+        });
+
+        // Add the decision to the report's updates.
+        selectedRequest.messages ??= [];
+        selectedRequest.messages.push({
+            type: "update",
+            author: "Administrator",
+            text: decision === "Closed"
+                ? "Report closed." + (note ? " " + note : "")
+                : "Returned for more work: " + note,
+            postedAt: selectedRequest.updatedTime,
+            needsReply: false,
+            replies: []
+        });
+
+        // Closed and returned reports leave the Ready to close queue.
+        displayAdministratorIssues();
+    };
 
     // Show the review after filling in its contents.
     reviewSection.hidden = false;
@@ -553,18 +553,18 @@ function displayStaffAccounts() {
         });
 
         // Keep both account actions in the same table cell.
-const actionCell = row.insertCell();
+        const actionCell = row.insertCell();
 
-const editButton = document.createElement("button");
-editButton.type = "button";
-editButton.textContent = "Edit";
-editButton.setAttribute("aria-label", `Edit account for ${staff.name}`);
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.textContent = "Edit";
+        editButton.setAttribute("aria-label", `Edit account for ${staff.name}`);
 
-editButton.addEventListener("click", function () {
-    openStaffEditor(staff);
-});
+        editButton.addEventListener("click", function () {
+            openStaffEditor(staff);
+        });
 
-actionCell.append(editButton, " ", toggleButton);
+        actionCell.append(editButton, " ", toggleButton);
     });
 }
 

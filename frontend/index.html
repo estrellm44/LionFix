@@ -1,60 +1,60 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        <title>Student Dashboard | LionFix</title>
+    <title>Student Dashboard | LionFix</title>
 
-        <link rel="stylesheet" href="style.css">
-        <script src="header.js" defer></script>
-        <script src="notifications.js" defer></script>
-        <script src="requests.js" defer></script>
-        <script src="student-dashboard.js" defer></script>
-        <script src="notification.js" defer></script>
-    </head>
+    <link rel="stylesheet" href="style.css">
+    <script src="header.js" defer></script>
+    <script src="notifications.js" defer></script>
+    <script src="requests.js" defer></script>
+    <script src="student-dashboard.js" defer></script>
+    <script src="notification.js" defer></script>
+</head>
 
-    <body>
-        <!-- Filled by header.js -->
-        <header id="site-header" class="website-header"></header>
-    
-        <nav class="main-navigation">
-            <a href="index.html" aria-current="page">Student</a>
-            <a href="report-issue.html">Report Issue</a>
-            <a href="staff.html">Staff</a>
-            <a href="administrator.html">Administrator</a>
-        </nav>
+<body>
+    <!-- Filled by header.js -->
+    <header id="site-header" class="website-header"></header>
 
-        <main class="student-page">
-            <header class="student-intro">
-                <p class="heading-label">Student portal</p>
+    <nav class="main-navigation">
+        <a href="index.html" aria-current="page">Student</a>
+        <a href="report-issue.html">Report Issue</a>
+        <a href="staff.html">Staff</a>
+        <a href="administrator.html">Administrator</a>
+    </nav>
 
-                <p id="greeting"></p>
-                <div class="student-intro-row">
-                    <p>View submitted issues, follow updates, or report a new campus concern.</p>
-                
-                    <a class="report-link" href="report-issue.html">
-                        <span class="report-icon" aria-hidden="true">+</span>
-                        Report an issue</a>
-                </div>
-            </header>
-            
+    <main class="student-page">
+        <header class="student-intro">
+            <p class="heading-label">Student portal</p>
 
-            <section class="issue-details-card submitted-issues">
-                <h2>My Submitted Issues</h2>
-                <p>Select an issue to view progress</p>
+            <p id="greeting"></p>
 
-                <p id="requests-empty">No submitted requests</p>
+            <div class="student-intro-row">
+                <p>View submitted issues, follow updates, or report a new campus concern.</p>
 
-                <ul id="requests-list" hidden></ul>
+                <a class="report-link" href="report-issue.html">
+                    <span class="report-icon" aria-hidden="true">+</span>
+                    Report an issue
+                </a>
+            </div>
+        </header>
 
-                <div id="requests-pagination" hidden>
-                    <button type="button" id="previous-page">Previous</button>
-                    <span id="page-number"></span>
-                    <button type="button" id="next-page">Next</button>
-                </div>
-            </section>            
-        </main>
-    
-    </body>
+        <section class="issue-details-card submitted-issues">
+            <h2>My Submitted Issues</h2>
+            <p>Select an issue to view progress</p>
+
+            <p id="requests-empty">No submitted requests</p>
+
+            <ul id="requests-list" hidden></ul>
+
+            <div id="requests-pagination" hidden>
+                <button type="button" id="previous-page">Previous</button>
+                <span id="page-number"></span>
+                <button type="button" id="next-page">Next</button>
+            </div>
+        </section>
+    </main>
+</body>
 </html>

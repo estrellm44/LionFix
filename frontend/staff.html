@@ -1,77 +1,74 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        <title>Staff Dashboard | LionFix</title>
+    <title>Staff Dashboard | LionFix</title>
 
-        <script src="requests.js" defer></script>
-        <script src="staff-dashboard.js" defer></script>
-        <link rel="stylesheet" href="style.css">
-        <script src="header.js" defer></script>
-        <script src="notifications.js" defer></script>
-    </head>
+    <script src="requests.js" defer></script>
+    <script src="staff-dashboard.js" defer></script>
+    <link rel="stylesheet" href="style.css">
+    <script src="header.js" defer></script>
+    <script src="notifications.js" defer></script>
+</head>
 
-    <body>
-        <!-- Filled by header.js -->
-        <header id="site-header" class="website-header"></header>
-    
-        <nav class="main-navigation">
-            <a href="index.html">Student</a>
-            <a href="report-issue.html">Report Issue</a>
-            <a href="staff.html" aria-current="page">Staff</a>
-            <a href="administrator.html">Administrator</a>
-        </nav>
+<body>
+    <!-- Filled by header.js -->
+    <header id="site-header" class="website-header"></header>
 
-        <main class="student-page">
-            <header class="student-intro">
-                <p class="heading-label">Staff portal</p>
-                
-                <h1>Assigned Issues</h1>
-                <p>Review priorities, open report details, and update work as it progresses.</p>
+    <nav class="main-navigation">
+        <a href="index.html">Student</a>
+        <a href="report-issue.html">Report Issue</a>
+        <a href="staff.html" aria-current="page">Staff</a>
+        <a href="administrator.html">Administrator</a>
+    </nav>
+
+    <main class="student-page">
+        <header class="student-intro">
+            <p class="heading-label">Staff portal</p>
+
+            <h1>Assigned Issues</h1>
+            <p>Review priorities, open report details, and update work as it progresses.</p>
+        </header>
+
+        <section class="issue-details-card" aria-label="Assignment summary">
+            <dl class="issue-details-grid">
+                <div>
+                    <dt>Assigned to me</dt>
+                    <dd id="staff-assigned-count">00</dd>
+                </div>
+
+                <div>
+                    <dt>High priority</dt>
+                    <dd id="staff-high-priority-count">00</dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="staff-queue" aria-labelledby="assigned-heading">
+            <header class="staff-queue-heading">
+                <h2 id="assigned-heading">Assigned to me</h2>
+                <p>Resolved issues appear at the bottom.</p>
+                <p id="staff-active-count"></p>
             </header>
 
-            <section class="issue-details-card" aria-label="Assignment summary">
-                <dl class="issue-details-grid">
-                    <div>
-                        <dt>Assigned to me</dt>
-                        <dd id="staff-assigned-count">00</dd>
-                    </div>
-                    <div>
-                        <dt>High priority</dt>
-                        <dd id="staff-high-priority-count">00</dd>
-                    </div>
-                </dl>
-            </section>
-            
-            <section class="staff-queue" aria-labelledby="assigned-heading">
-            
-                <header class="staff-queue-heading">
-                    <h2 id="assigned-heading">Assigned to me</h2>
-                    <p>Resolved issues appear at the bottom.</p>
-                    <p id="staff-active-count"></p>
-                </header>
-                
-                <div class="staff-table-wrap">
-                    <table class="staff-table" aria-labelledby="assigned-heading">
-                        <thead>
-                            <tr>
-                                <th scope="col">Report</th>
-                                <th scope="col">Issue title</th>
-                                <th scope="col">Location</th>
-                                <th scope="col">Priority</th>
-                                <th scope="col">Status</th>
-                                <th scope="col">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody id="staff-issues-list"></tbody>
-                    </table>
-                </div>
-            </section>
-
-        </main>
-    </body>
-
-    
+            <div class="staff-table-wrap">
+                <table class="staff-table" aria-labelledby="assigned-heading">
+                    <thead>
+                        <tr>
+                            <th scope="col">Report</th>
+                            <th scope="col">Issue title</th>
+                            <th scope="col">Location</th>
+                            <th scope="col">Priority</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="staff-issues-list"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</body>
 </html>

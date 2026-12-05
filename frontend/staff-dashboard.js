@@ -19,19 +19,19 @@ function displayStaffIssues() {
     const highPriorityCount = assignedIssues.filter(function (issue) {
         return issue.priority === "High" && issue.status !== "Resolved";
     }).length;
-    
+
     document.getElementById("staff-assigned-count").textContent =
         String(assignedIssues.length).padStart(2, "0");
-    
+
     document.getElementById("staff-high-priority-count").textContent =
         String(highPriorityCount).padStart(2, "0");
 
-        const activeCount = assignedIssues.filter(function (issue) {
-            return issue.status !== "Resolved";
-        }).length;
-        
-        document.getElementById("staff-active-count").textContent =
-            `${activeCount} active ${activeCount === 1 ? "report" : "reports"}`;
+    const activeCount = assignedIssues.filter(function (issue) {
+        return issue.status !== "Resolved";
+    }).length;
+
+    document.getElementById("staff-active-count").textContent =
+        `${activeCount} active ${activeCount === 1 ? "report" : "reports"}`;
 
     assignedIssues.sort(function (a, b) {
         if (a.status === b.status) return 0;
@@ -67,7 +67,8 @@ function displayStaffIssues() {
         row.insertCell().textContent = request.status;
 
         const link = document.createElement("a");
-        link.href = `staff-request-details.html?id=${encodeURIComponent(request.id)}`;        link.textContent = "View details";
+        link.href = `staff-request-details.html?id=${encodeURIComponent(request.id)}`;
+        link.textContent = "View details";
         row.insertCell().appendChild(link);
     });
 }

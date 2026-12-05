@@ -1,4 +1,4 @@
-// FIXME: Store requests until backe end connected
+// FIXME: Store requests until backed end connected
 const requests = [
     {
         //Sample request

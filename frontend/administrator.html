@@ -31,35 +31,35 @@
         </header>
 
         <!-- Summarize the reports currently loaded in the prototype. -->
-<section class="issue-details-card" aria-labelledby="analytics-heading">
-    <h2 id="analytics-heading">Analytics overview</h2>
-    <p>Summary of all currently loaded reports.</p>
+        <section class="issue-details-card" aria-labelledby="analytics-heading">
+            <h2 id="analytics-heading">Analytics overview</h2>
+            <p>Summary of all currently loaded reports.</p>
 
-    <dl class="issue-details-grid">
-        <div>
-            <dt>Total reports</dt>
-            <dd id="analytics-total">0</dd>
-        </div>
+            <dl class="issue-details-grid">
+                <div>
+                    <dt>Total reports</dt>
+                    <dd id="analytics-total">0</dd>
+                </div>
 
-        <div>
-            <dt>Awaiting assignment</dt>
-            <dd id="analytics-unassigned">0</dd>
-        </div>
+                <div>
+                    <dt>Awaiting assignment</dt>
+                    <dd id="analytics-unassigned">0</dd>
+                </div>
 
-        <div>
-            <dt>Ready to close</dt>
-            <dd id="analytics-resolved">0</dd>
-        </div>
+                <div>
+                    <dt>Ready to close</dt>
+                    <dd id="analytics-resolved">0</dd>
+                </div>
 
-        <div>
-            <dt>Closed reports</dt>
-            <dd id="analytics-closed">0</dd>
-        </div>
-    </dl>
-</section>
+                <div>
+                    <dt>Closed reports</dt>
+                    <dd id="analytics-closed">0</dd>
+                </div>
+            </dl>
+        </section>
 
-<h1>Report review</h1>
-            <p>Review incoming reports, assign staff, and close resolved issues.</p>
+        <h1>Report review</h1>
+        <p>Review incoming reports, assign staff, and close resolved issues.</p>
 
         <!-- Switch between reports awaiting assignment and resolved reports. -->
         <div
@@ -277,146 +277,143 @@
             </form>
 
             <!-- Review completed work before closing the report. -->
-<section id="administrator-resolution-review" hidden>
-    <h3>Review resolution</h3>
+            <section id="administrator-resolution-review" hidden>
+                <h3>Review resolution</h3>
 
-    <h4>Staff resolution note</h4>
-    <p id="review-resolution-note"></p>
+                <h4>Staff resolution note</h4>
+                <p id="review-resolution-note"></p>
 
-    <form id="administrator-resolution-form">
-        <div class="form-field">
-            <label for="review-resolution-decision">Decision</label>
+                <form id="administrator-resolution-form">
+                    <div class="form-field">
+                        <label for="review-resolution-decision">Decision</label>
 
-            <select id="review-resolution-decision" required>
-                <option value="">Select a decision</option>
-                <option value="Closed">Close report</option>
-                <option value="In Progress">Return for more work</option>
-            </select>
-        </div>
+                        <select id="review-resolution-decision" required>
+                            <option value="">Select a decision</option>
+                            <option value="Closed">Close report</option>
+                            <option value="In Progress">Return for more work</option>
+                        </select>
+                    </div>
 
-        <div class="form-field">
-            <label for="review-resolution-comment">
-                Review note (required when returning for more work)
-            </label>
+                    <div class="form-field">
+                        <label for="review-resolution-comment">
+                            Review note (required when returning for more work)
+                        </label>
 
-            <textarea
-                id="review-resolution-comment"
-                rows="4"
-            ></textarea>
-        </div>
+                        <textarea
+                            id="review-resolution-comment"
+                            rows="4"
+                        ></textarea>
+                    </div>
 
-        <button type="submit">Save decision</button>
+                    <button type="submit">Save decision</button>
 
-        <p id="resolution-review-feedback" role="status"></p>
-    </form>
-</section>
+                    <p id="resolution-review-feedback" role="status"></p>
+                </form>
+            </section>
         </section>
 
         <!-- Display staff accounts available to administrators. -->
         <details class="issue-details-card staff-accounts-dropdown">
-            <summary>Manage staff accounts`</summary>  
-    <p>Review staff accounts and their departments.</p>
+            <summary>Manage staff accounts`</summary>
+            <p>Review staff accounts and their departments.</p>
 
-    <!-- Collect information for a new staff account. -->
-    <form id="create-staff-form">
-        <h3>Create staff account</h3>
+            <!-- Collect information for a new staff account. -->
+            <form id="create-staff-form">
+                <h3>Create staff account</h3>
 
-        <div class="form-field">
-        <label for="new-staff-name">Full name</label>
-        <input
-            type="text"
-            id="new-staff-name"
-            name="name"
-            required
-        >
-        </div>
+                <div class="form-field">
+                    <label for="new-staff-name">Full name</label>
+                    <input
+                        type="text"
+                        id="new-staff-name"
+                        name="name"
+                        required
+                    >
+                </div>
 
-        <div class="form-field">
-            <label for="new-staff-email">Email</label>
-        <input
-            type="email"
-            id="new-staff-email"
-            name="email"
-            required
-        >
-        </div>
+                <div class="form-field">
+                    <label for="new-staff-email">Email</label>
+                    <input
+                        type="email"
+                        id="new-staff-email"
+                        name="email"
+                        required
+                    >
+                </div>
 
-        <div class="form-field">
-        <label for="new-staff-department">Department</label>
-        <select id="new-staff-department" name="department" required>
-            <option value="">Select department</option>
-            <option value="Facilities">Facilities</option>
-            <option value="Technology">Technology</option>
-            <option value="Campus Safety">Campus Safety</option>
-        </select>
-        </div>
+                <div class="form-field">
+                    <label for="new-staff-department">Department</label>
+                    <select id="new-staff-department" name="department" required>
+                        <option value="">Select department</option>
+                        <option value="Facilities">Facilities</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Campus Safety">Campus Safety</option>
+                    </select>
+                </div>
 
-        <button type="submit">Create staff account</button>
+                <button type="submit">Create staff account</button>
 
-        <p id="create-staff-feedback" role="status"></p>
-    
-    </form>
+                <p id="create-staff-feedback" role="status"></p>
+            </form>
 
-<!-- Edit the staff account selected from the table. -->
-<form id="edit-staff-form" hidden>
-    <h3>Edit staff account</h3>
+            <!-- Edit the staff account selected from the table. -->
+            <form id="edit-staff-form" hidden>
+                <h3>Edit staff account</h3>
 
-    <div class="form-field">
-        <label for="edit-staff-name">Full name</label>
-        <input
-            type="text"
-            id="edit-staff-name"
-            name="name"
-            required
-        >
-    </div>
+                <div class="form-field">
+                    <label for="edit-staff-name">Full name</label>
+                    <input
+                        type="text"
+                        id="edit-staff-name"
+                        name="name"
+                        required
+                    >
+                </div>
 
-    <div class="form-field">
-        <label for="edit-staff-email">Email</label>
-        <input
-            type="email"
-            id="edit-staff-email"
-            name="email"
-            required
-        >
-    </div>
+                <div class="form-field">
+                    <label for="edit-staff-email">Email</label>
+                    <input
+                        type="email"
+                        id="edit-staff-email"
+                        name="email"
+                        required
+                    >
+                </div>
 
-    <div class="form-field">
-        <label for="edit-staff-department">Department</label>
-        <select id="edit-staff-department" name="department" required>
-            <option value="">Select department</option>
-            <option value="Facilities">Facilities</option>
-            <option value="Technology">Technology</option>
-            <option value="Campus Safety">Campus Safety</option>
-        </select>
-    </div>
+                <div class="form-field">
+                    <label for="edit-staff-department">Department</label>
+                    <select id="edit-staff-department" name="department" required>
+                        <option value="">Select department</option>
+                        <option value="Facilities">Facilities</option>
+                        <option value="Technology">Technology</option>
+                        <option value="Campus Safety">Campus Safety</option>
+                    </select>
+                </div>
 
-    <button type="submit">Save changes</button>
-    <button type="button" id="cancel-staff-edit">Cancel</button>
+                <button type="submit">Save changes</button>
+                <button type="button" id="cancel-staff-edit">Cancel</button>
 
-    <p id="edit-staff-feedback" role="status"></p>
-</form>
+                <p id="edit-staff-feedback" role="status"></p>
+            </form>
 
-<div class="staff-accounts-table-wrap">
-    <table class="administrator-table">
-        <caption>Staff accounts</caption>
+            <div class="staff-accounts-table-wrap">
+                <table class="administrator-table">
+                    <caption>Staff accounts</caption>
 
-        <thead>
-            <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Department</th>
-                <th scope="col">Availability</th>
-                <th scope="col">Account status</th>
-                <th scope="col">Action</th>
-            </tr>
-        </thead>
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Department</th>
+                            <th scope="col">Availability</th>
+                            <th scope="col">Account status</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
 
-        <tbody id="administrator-users-list"></tbody>
-    </table>
-
-</div>
+                    <tbody id="administrator-users-list"></tbody>
+                </table>
+            </div>
         </details>
-
     </main>
 </body>
 </html>
