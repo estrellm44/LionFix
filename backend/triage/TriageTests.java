@@ -3,7 +3,7 @@ package triage;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-
+import workflow.IssueStatus;
 /**
  * Dependency-free tests: no JUnit or build tool needed. Run the main method;
  * it prints each result and exits with code 1 if anything fails.
@@ -36,12 +36,12 @@ public final class TriageTests {
     }
 
     private static Issue report(long id, String description, String comments) {
-        return new Issue(id, description, comments, "Library", "Maintenance", "Submitted", NOW);
+        return new Issue(id, description, comments, "Library", "Maintenance", IssueStatus.SUBMITTED, NOW);
     }
 
     private static Issue duplicateTest(long id, String description, String building,
                                        String category, String status, Instant createdAt) {
-        return new Issue(id, description, "", building, category, status, createdAt);
+        return new Issue(id, description, "", building, category, IssueStatus.fromText(status), createdAt);
     }
 
     public static void main(String[] args) {

@@ -9,13 +9,13 @@ Plain Java with no dependencies: no Spring Boot (able to connect later, see belo
 ## Run the tests
 
 Needs a JDK (check with `javac -version`). From this folder:
-
+    
     # Mac / Linux
-    javac -d out *.java
+    javac -d out ../workflow/IssueStatus.java *.java
     java -cp out triage.TriageTests
 
     # Windows PowerShell
-    javac -d out (Get-ChildItem -Filter *.java).FullName
+    javac -d out ..\workflow\IssueStatus.java (Get-ChildItem -Filter *.java).FullName
     java -cp out triage.TriageTests
 
 Expected last line: `32 passed, 0 failed`
