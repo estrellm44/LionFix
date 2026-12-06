@@ -107,3 +107,13 @@ const requests = [
     },
  
 ];
+
+// Add reports submitted through the form (temporary until the backend exists).
+try {
+    const saved = JSON.parse(
+        localStorage.getItem("lionfix-submitted-requests") || "[]"
+    );
+    if (Array.isArray(saved)) requests.push(...saved);
+} catch {
+    // Ignore unreadable saved data.
+}
