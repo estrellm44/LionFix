@@ -1207,3 +1207,72 @@ summary:focus-visible {
     background: var(--color-page);
     font-weight: bold;
 }
+
+/* Give staff forms spacing while keeping messages against the card edges. */
+#staff-message-form,
+#staff-resolution-form {
+    padding: 20px;
+}
+
+#staff-message-form label,
+#staff-resolution-form label {
+    display: block;
+    margin-bottom: 8px;
+    color: #062143;
+    font-weight: bold;
+}
+
+#staff-message-form select,
+#staff-message-form textarea,
+#staff-resolution-form textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    margin-bottom: 20px;
+    padding: 12px;
+    border: 1px solid #062143;
+    border-radius: 0;
+    background: #fff;
+    color: #062143;
+    font: inherit;
+}
+
+#staff-message-form textarea,
+#staff-resolution-form textarea {
+    min-height: 120px;
+    resize: vertical;
+}
+
+#staff-message-form button,
+#staff-resolution-form button,
+#request-details .issue-details-card > button {
+    padding: 12px 20px;
+    border: 1px solid #1c3c78;
+    border-radius: 0;
+    background: #1c3c78;
+    color: #fff;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#staff-message-form button:hover,
+#staff-resolution-form button:hover,
+#request-details .issue-details-card > button:hover {
+    background: #294f8c;
+}
+
+#request-details .issue-details-card > button {
+    margin: 20px;
+}
+
+#staff-message-form :focus-visible,
+#staff-resolution-form :focus-visible,
+#request-details .issue-details-card > button:focus-visible {
+    outline: 3px solid #40546a;
+    outline-offset: 3px;
+}
+
+#resolution-result:not(:empty) {
+    margin: 20px;
+}
