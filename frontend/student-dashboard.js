@@ -1,3 +1,6 @@
+// Array for reports loaded from the backend.
+let requests = [];
+
 // Greet the student based on the time of day.
 const hour = new Date().getHours();
 let greeting;
@@ -51,7 +54,7 @@ function displayRequests() {
         const meta = document.createElement("p");
         meta.className = "issue-card-meta";
         meta.textContent =
-            `LF - ${request.id} · ${request.category || "Not assigned yet"}`;
+            `LF-${request.id} · ${request.category || "Not assigned yet"}`;
 
         // Reuse the title row and status badge styles from the details page.
         const titleRow = document.createElement("div");
@@ -90,24 +93,37 @@ function displayRequests() {
     nextButton.disabled = currentPage === totalPages;
 }
 
-// Put closed requests last, then sort each group newest first.
-requests.sort(function (a, b) {
-    const aClosed = a.status === "Closed";
-    const bClosed = b.status === "Closed";
+// Load the student's reports from SQLite through the backend.
+async function loadRequests() {
+    emptyMessage.textContent = "Loading your requests...";
+    emptyMessage.hidden = false;
+    requestsList.hidden = true;
+    pagination.hidden = true;
 
-    if (aClosed && !bClosed) {
-        return 1;
+    try {
+        const response = await fetch("/api/student/issues");
+
+        if (!response.ok) {
+            throw new Error("Could not load requests.");
+        }
+
+        // The backend already sorts closed reports last and newest first.
+        requests = await response.json();
+
+        emptyMessage.textContent = "No submitted requests";
+        displayRequests();
+    } catch (error) {
+        console.error(error);
+        emptyMessage.textContent =
+            "Unable to load your requests. Please try refreshing.";
+        emptyMessage.hidden = false;
+        requestsList.hidden = true;
+        pagination.hidden = true;
     }
+}
 
-    if (!aClosed && bClosed) {
-        return -1;
-    }
-
-    return new Date(b.createdTime) - new Date(a.createdTime);
-});
-
-// Show the first page when the dashboard loads.
-displayRequests();
+// Load reports when the dashboard opens.
+loadRequests();
 
 previousButton.addEventListener("click", function () {
     currentPage--;
