@@ -2,6 +2,13 @@ package edu.psu.lionfix;
 
 import java.util.List;
 import java.util.Map;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -151,6 +158,20 @@ for (Map<String, Object> message : messages) {
 
 report.put("messages", messages);
 
+// Include a photo URL when this report has an attachment.
+Integer attachmentCount = jdbc.queryForObject(
+        "SELECT COUNT(*) FROM attachments WHERE issue_report_id = ?",
+        Integer.class,
+        id
+);
+
+if (attachmentCount != null && attachmentCount > 0) {
+    report.put(
+            "attachmentUrl",
+            "/api/student/issues/" + id + "/attachment"
+    );
+}
+
 return report;
 }
 
@@ -221,4 +242,60 @@ public Map<String, String> replyToInquiry(
 
     return Map.of("status", "Reply saved");
 }
+
+// Load the photo belonging to the temporary student's report.
+@GetMapping("/api/student/issues/{id}/attachment")
+public ResponseEntity<Resource> getStudentAttachment(
+        @PathVariable("id") long id) {
+
+    List<Map<String, Object>> attachments = jdbc.queryForList("""
+            SELECT attachment.storage_key, attachment.mime_type
+            FROM attachments AS attachment
+            JOIN issue_reports AS report
+                ON report.id = attachment.issue_report_id
+            JOIN users AS student
+                ON student.id = report.student_id
+            WHERE report.id = ?
+                AND student.email = ?
+                AND student.role = 'Student'
+                AND student.active = 1
+            """, id, "katniss@example.com");
+
+    if (attachments.isEmpty()) {
+        throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Photo not found"
+        );
+    }
+
+    Map<String, Object> attachment = attachments.get(0);
+
+    Path uploadDirectory =
+            Path.of("../../uploads").toAbsolutePath().normalize();
+
+    Path photoPath = uploadDirectory
+            .resolve((String) attachment.get("storage_key"))
+            .normalize();
+
+    if (!photoPath.startsWith(uploadDirectory)
+            || !Files.isRegularFile(photoPath)
+            || !Files.isReadable(photoPath)) {
+
+        throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Photo not found"
+        );
+    }
+
+    Resource photo = new FileSystemResource(photoPath);
+
+    return ResponseEntity.ok()
+            .contentType(MediaType.parseMediaType(
+                    (String) attachment.get("mime_type")
+            ))
+            .header("X-Content-Type-Options", "nosniff")
+            .header("Cache-Control", "private, no-store")
+            .body(photo);
+}
+
 }

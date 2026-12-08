@@ -8,7 +8,7 @@
 
     <link rel="stylesheet" href="style.css">
     <script src="header.js" defer></script>
-    <script src="notifications.js" defer></script>
+    <script src="notification.js" defer></script>
     <script src="request-details.js" defer></script>
 </head>
 
@@ -73,6 +73,18 @@
                         <dd id="detail-comments"></dd>
                     </div>
                 </dl>
+
+                <!-- Show the photo when the report has an attachment. -->
+                <figure
+                    id="staff-attachment"
+                    class="report-attachment"
+                    hidden
+                >
+                    <img
+                        id="staff-attachment-image"
+                        alt="Photo attached to this report"
+                    >
+                </figure>
             </section>
 
             <section class="issue-details-card">
