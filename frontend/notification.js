@@ -8,6 +8,19 @@ const isStudentPage = [
     "request-details.html"
 ].includes(currentFile);
 
+const isStaffPage = [
+    "staff.html",
+    "staff-request-details.html"
+].includes(currentFile);
+
+const notificationsEndpoint = isStaffPage
+    ? "/api/staff/notifications"
+    : "/api/student/notifications";
+
+const notificationDetailsPage = isStaffPage
+    ? "staff-request-details.html"
+    : "request-details.html";
+
 const notificationsButton =
     document.getElementById("notifications-button");
 const notificationsPanel =
@@ -52,7 +65,7 @@ function displayNotifications() {
         const link = document.createElement("a");
 
         link.href =
-            "request-details.html?id=" +
+            notificationDetailsPage + "?id=" +
             encodeURIComponent(notification.requestId);
 
         link.textContent = notification.text;
@@ -88,7 +101,7 @@ function displayNotifications() {
 
             try {
                 const response = await fetch(
-                    `/api/student/notifications/${encodeURIComponent(notification.id)}/read`,
+                    `${notificationsEndpoint}/${encodeURIComponent(notification.id)}/read`,
                     { method: "PATCH" }
                 );
 
@@ -123,16 +136,16 @@ function displayNotifications() {
     updateUnreadIndicator();
 }
 
-// Load notifications for the temporary current student.
+// Load notifications for the current student or staff page.
 async function loadNotifications() {
-    if (!isStudentPage) {
-        // Staff and administrator notifications will be connected later.
+    if (!isStudentPage && !isStaffPage) {
+        // Administrator notifications are not connected yet.
         displayNotifications();
         return;
     }
 
     try {
-        const response = await fetch("/api/student/notifications", {
+        const response = await fetch(notificationsEndpoint, {
             cache: "no-store"
         });
 

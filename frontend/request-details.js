@@ -247,57 +247,70 @@ form.addEventListener("submit", async function (event) {
             messagesList.appendChild(item);
         });
 
-        // Let staff post a local update or inquiry.
-        const staffMessageForm = document.getElementById("staff-message-form");
+        // Save staff updates and questions to the database.
+const staffMessageForm = document.getElementById("staff-message-form");
 
-        if (staffMessageForm) {
-            staffMessageForm.addEventListener("submit", function (event) {
-                event.preventDefault();
+if (staffMessageForm) {
+    const submitButton = staffMessageForm.querySelector(
+        'button[type="submit"]'
+    );
 
-                const type = document.getElementById("staff-message-type").value;
-                const input = document.getElementById("staff-message-text");
-                const messageText = input.value.trim();
+    const feedback = document.createElement("p");
+    feedback.setAttribute("role", "status");
+    staffMessageForm.appendChild(feedback);
 
-                if (!messageText) {
-                    return;
+    // Closed reports remain available for reading.
+    staffMessageForm.hidden = request.status === "Closed";
+
+    staffMessageForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+
+        if (submitButton.disabled) {
+            return;
+        }
+
+        const type = document.getElementById("staff-message-type").value;
+        const input = document.getElementById("staff-message-text");
+        const text = input.value.trim();
+
+        feedback.textContent = "";
+
+        if (!text || text.length > 2000) {
+            feedback.textContent =
+                "Enter a message between 1 and 2000 characters.";
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Posting...";
+
+                try {
+                    const response = await fetch(
+                        `/api/staff/issues/${encodeURIComponent(request.id)}/messages`,
+                        {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+                            body: JSON.stringify({ type, text })
+                        }
+                    );
+
+                    if (!response.ok) {
+                        throw new Error(
+                            response.status === 409
+                                ? "This report is closed. Refresh the page."
+                                : "Unable to save your message. Please try again."
+                        );
+                    }
+
+                    window.location.reload();
+                } catch (error) {
+                    console.error(error);
+                    feedback.textContent = error.message;
+                    submitButton.disabled = false;
+                    submitButton.textContent = "Post message";
                 }
-
-                const message = {
-                    type,
-                    author: "Staff",
-                    text: messageText,
-                    postedAt: new Date().toISOString(),
-                    needsReply: type === "inquiry",
-                    replies: []
-                };
-
-                requestMessages.unshift(message);
-
-                const item = document.createElement("li");
-                item.className = "message";
-
-                const byline = document.createElement("strong");
-                byline.textContent =
-                    `Staff · ${new Date(message.postedAt).toLocaleString()}`;
-
-                if (message.needsReply) {
-                    const thread = document.createElement("details");
-                    const summary = document.createElement("summary");
-
-                    summary.textContent = `${message.text} — Response needed`;
-                    thread.append(summary, byline);
-                    item.appendChild(thread);
-                } else {
-                    const body = document.createElement("p");
-                    body.textContent = message.text;
-
-                    item.append(byline, body);
-                }
-
-                messagesList.prepend(item);
-                messagesList.hidden = false;
-                messagesEmpty.hidden = true;
-                staffMessageForm.reset();
             });
         }
 
@@ -322,20 +335,47 @@ form.addEventListener("submit", async function (event) {
                     : "";
             }
 
-            // Update the local status, timestamp, and progress display.
-            function updateStaffStatus(status) {
-                request.status = status;
-                request.updatedTime = new Date().toISOString();
+        // Save a staff status change before reloading the report.
+        async function updateStaffStatus(status, resolutionNote = "") {
+        startButton.disabled = true;
+        resolveButton.disabled = true;
 
-                document.getElementById("detail-last-update").textContent =
-                    new Date(request.updatedTime).toLocaleString();
+        const submitButton = resolutionForm.querySelector(
+            'button[type="submit"]'
+        );
+        submitButton.disabled = true;
+        result.textContent = "Saving...";
 
-                statusBadge.textContent = status;
-                statusBadge.dataset.status = status;
+        try {
+            const response = await fetch(
+                `/api/staff/issues/${encodeURIComponent(request.id)}/status`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({ status, resolutionNote })
+                }
+            );
 
-                renderStatusProgress();
-                showStaffActions();
+            if (!response.ok) {
+                throw new Error(
+                    response.status === 409
+                        ? "The report changed. Refresh before trying again."
+                        : "Unable to save the status. Please try again."
+                );
             }
+
+            window.location.reload();
+        } catch (error) {
+            console.error(error);
+            result.textContent = error.message;
+        } finally {
+            startButton.disabled = false;
+            resolveButton.disabled = false;
+            submitButton.disabled = false;
+        }
+    }
 
             startButton.addEventListener("click", function () {
                 updateStaffStatus("In Progress");
@@ -353,8 +393,17 @@ form.addEventListener("submit", async function (event) {
                 resolveButton.focus();
             });
 
-            resolutionForm.addEventListener("submit", function (event) {
+        // Save the resolution note and mark the report resolved.
+        resolutionForm.addEventListener("submit", function (event) {
                 event.preventDefault();
+
+                const submitButton = resolutionForm.querySelector(
+                    'button[type="submit"]'
+                );
+
+                if (submitButton.disabled) {
+                    return;
+                }
 
                 const note = noteInput.value.trim();
 
@@ -362,8 +411,13 @@ form.addEventListener("submit", async function (event) {
                     return;
                 }
 
-                request.resolutionNote = note;
-                updateStaffStatus("Resolved");
+                if (note.length > 2000) {
+                    result.textContent =
+                        "Keep the resolution note to 2000 characters or fewer.";
+                    return;
+                }
+
+                updateStaffStatus("Resolved", note);
             });
 
             showStaffActions();
@@ -386,17 +440,14 @@ async function loadRequestDetails() {
             return;
         }
 
-        if (document.body.dataset.view === "staff") {
-            const sampleRequest = requests.find(function (item) {
-                return String(item.id) === requestId;
-            });
-
-            displayRequestDetails(sampleRequest);
-            return;
-        }
+        // Choose the endpoint for the current page.
+        const endpoint = document.body.dataset.view === "staff"
+        ? "/api/staff/issues/"
+        : "/api/student/issues/";
 
         const response = await fetch(
-            "/api/student/issues/" + encodeURIComponent(requestId)
+        endpoint + encodeURIComponent(requestId),
+        { cache: "no-store" }
         );
 
         if (response.status === 404) {

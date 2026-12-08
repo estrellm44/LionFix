@@ -80,4 +80,60 @@ public class NotificationController {
 
         return Map.of("status", "Notification marked as read");
     }
+
+// Load notifications for the temporary current staff member.
+@GetMapping("/api/staff/notifications")
+public List<Map<String, Object>> getStaffNotifications() {
+    return jdbc.queryForList("""
+            SELECT
+                notification.id,
+                notification.issue_report_id AS requestId,
+                notification.body AS text,
+                strftime(
+                    '%Y-%m-%dT%H:%M:%SZ',
+                    notification.created_at
+                ) AS createdAt,
+                strftime(
+                    '%Y-%m-%dT%H:%M:%SZ',
+                    notification.read_at
+                ) AS readAt
+            FROM notifications AS notification
+            JOIN users AS recipient
+                ON recipient.id = notification.recipient_id
+            WHERE recipient.email = ?
+                AND recipient.role = 'Staff'
+                AND recipient.active = 1
+            ORDER BY
+                notification.created_at DESC,
+                notification.id DESC
+            """, "haymitch@example.com");
+}
+
+// Mark only this staff member's notification as read.
+@PatchMapping("/api/staff/notifications/{id}/read")
+public Map<String, String> markStaffNotificationRead(
+        @PathVariable("id") long id) {
+
+    int updated = jdbc.update("""
+            UPDATE notifications
+            SET read_at = COALESCE(read_at, CURRENT_TIMESTAMP)
+            WHERE id = ?
+                AND recipient_id IN (
+                    SELECT id
+                    FROM users
+                    WHERE email = ?
+                        AND role = 'Staff'
+                        AND active = 1
+                )
+            """, id, "haymitch@example.com");
+
+    if (updated != 1) {
+        throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Notification not found"
+        );
+    }
+
+    return Map.of("status", "Notification marked as read");
+}
 }

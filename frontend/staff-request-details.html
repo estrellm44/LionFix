@@ -8,8 +8,7 @@
 
     <link rel="stylesheet" href="style.css">
     <script src="header.js" defer></script>
-    <script src="notifications.js" defer></script>
-    <script src="requests.js" defer></script>
+    <script src="notification.js" defer></script>
     <script src="request-details.js" defer></script>
 </head>
 
@@ -20,7 +19,7 @@
     <nav class="main-navigation">
         <a href="index.html">Student</a>
         <a href="report-issue.html">Report Issue</a>
-        <a href="staff.html">Staff</a>
+        <a href="staff.html" aria-current="page">Staff</a>
         <a href="administrator.html">Administrator</a>
     </nav>
 
@@ -70,9 +69,11 @@
                     </div>
                 </dl>
 
-                <figure id="staff-attachment" hidden>
-                    <figcaption>Submitted photo</figcaption>
-                    <img id="staff-attachment-image" alt="Photo submitted with this issue" width="320">
+                <figure id="staff-attachment" class="report-attachment" hidden>
+                    <img
+                        id="staff-attachment-image"
+                        alt="Photo submitted with this issue"
+                    >
                 </figure>
             </section>
 
@@ -115,18 +116,22 @@
 
             <section class="issue-details-card">
                 <h2>Resolution</h2>
-
-                <button type="button" id="staff-show-resolution" hidden>Resolve issue</button>
-
+            
+                <button type="button" id="staff-show-resolution" hidden>
+                    Resolve issue
+                </button>
+            
                 <form id="staff-resolution-form" hidden>
-
-                    <form id="staff-resolution-form" hidden>
-                        <label for="resolution-note">What did you fix?</label>
-                        <textarea id="resolution-note" rows="4" required></textarea>
-                        <button type="button" id="staff-cancel-resolution">Cancel</button>
-                        <button type="submit">Mark as resolved</button>
-                    </form>
-
+                    <label for="resolution-note">What did you fix?</label>
+                    <textarea id="resolution-note" rows="4" required></textarea>
+            
+                    <button type="button" id="staff-cancel-resolution">
+                        Cancel
+                    </button>
+            
+                    <button type="submit">Mark as resolved</button>
+                </form>
+            
                 <p id="resolution-result" role="status"></p>
             </section>
         </div>

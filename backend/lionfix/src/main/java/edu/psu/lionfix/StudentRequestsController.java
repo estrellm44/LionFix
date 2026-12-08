@@ -10,6 +10,9 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
+import notification.Notification;
+import notification.NotificationMessages;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+
 
 // Load the sample student's reports from SQLite for the dashboard.
 @RestController
@@ -239,6 +243,36 @@ public Map<String, String> replyToInquiry(
             SET updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
             """, id);
+
+    // Notify the active staff member currently assigned to this report.
+List<Long> assignedStaffIds = jdbc.queryForList("""
+    SELECT assignment.staff_user_id
+    FROM assignments AS assignment
+    JOIN users AS staff
+        ON staff.id = assignment.staff_user_id
+    WHERE assignment.issue_report_id = ?
+        AND assignment.ended_at IS NULL
+        AND staff.role = 'Staff'
+        AND staff.active = 1
+    """, Long.class, id);
+
+for (Long staffId : assignedStaffIds) {
+Notification notification =
+        NotificationMessages.replyReceived(staffId, id);
+
+jdbc.update("""
+        INSERT INTO notifications (
+            recipient_id,
+            issue_report_id,
+            body
+        )
+        VALUES (?, ?, ?)
+        """,
+        notification.recipientId(),
+        notification.issueReportId(),
+        notification.body()
+);
+}
 
     return Map.of("status", "Reply saved");
 }

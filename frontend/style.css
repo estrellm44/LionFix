@@ -1419,3 +1419,26 @@ summary:focus-visible {
         width: 100%;
     }
 }
+
+/* Start work action in the staff request heading. */
+#staff-start-work {
+    padding: 12px 20px;
+    border: 1px solid var(--color-primary);
+    border-radius: 0;
+    background: var(--color-primary);
+    color: var(--color-surface);
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#staff-start-work:hover:not(:disabled) {
+    background: var(--color-primary-hover);
+}
+
+#staff-start-work:disabled {
+    border-color: var(--color-border);
+    background: var(--color-disabled-background);
+    color: var(--color-disabled-text);
+    cursor: wait;
+}
