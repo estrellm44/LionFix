@@ -1,4 +1,4 @@
-// Display sample notifications and remember which ones have been read.
+// Load notifications from the backend and save their read status.
 const currentFile = window.location.pathname.split("/").pop();
 
 const isStudentPage = [
@@ -7,20 +7,6 @@ const isStudentPage = [
     "report-issue.html",
     "request-details.html"
 ].includes(currentFile);
-
-// Each notification needs its own unique, permanent ID.
-const studentNotifications = isStudentPage ? [
-    {
-        id: "sample-assignment-1",
-        requestId: 1,
-        text: "Your report has been assigned to a staff member."
-    },
-    {
-        id: "sample-inquiry-2",
-        requestId: 2,
-        text: "Staff requested more information about your report."
-    }
-] : [];
 
 const notificationsButton =
     document.getElementById("notifications-button");
@@ -33,45 +19,12 @@ const notificationsEmpty =
 const unreadDot =
     document.getElementById("notifications-unread-dot");
 
-// This key is for the sample student only.
-// Real accounts will need their own saved read status.
-const readStorageKey = "lionfix-sample-student-read-notifications";
+let notifications = [];
 
-// Load saved IDs, or start empty if storage is unavailable or invalid.
-function loadReadNotifications() {
-    try {
-        const saved = JSON.parse(
-            localStorage.getItem(readStorageKey) || "[]"
-        );
-
-        return new Set(
-            Array.isArray(saved)
-                ? saved.filter(id => typeof id === "string")
-                : []
-        );
-    } catch {
-        return new Set();
-    }
-}
-
-const readNotificationIds = loadReadNotifications();
-
-// Save read IDs so they survive navigation and refreshes.
-function saveReadNotifications() {
-    try {
-        localStorage.setItem(
-            readStorageKey,
-            JSON.stringify([...readNotificationIds])
-        );
-    } catch {
-        // Read tracking still works on this page if storage is unavailable.
-    }
-}
-
-// Update the dot and the bell's accessible description.
+// Update the unread dot and the bell's accessible description.
 function updateUnreadIndicator() {
-    const unreadCount = studentNotifications.filter(function (notification) {
-        return !readNotificationIds.has(notification.id);
+    const unreadCount = notifications.filter(function (notification) {
+        return !notification.readAt;
     }).length;
 
     unreadDot.hidden = unreadCount === 0;
@@ -84,47 +37,131 @@ function updateUnreadIndicator() {
     );
 }
 
-// Build the notification links.
-notificationsList.replaceChildren();
-
-studentNotifications.forEach(function (notification) {
-    const item = document.createElement("li");
-    const link = document.createElement("a");
-
-    link.href =
-        "request-details.html?id=" +
-        encodeURIComponent(notification.requestId);
-
-    link.textContent = notification.text;
-    link.dataset.unread = String(
-        !readNotificationIds.has(notification.id)
-    );
-
-    // Mark this notification as read before following its link.
-    link.addEventListener("click", function () {
-        readNotificationIds.add(notification.id);
-        saveReadNotifications();
-
-        link.dataset.unread = "false";
-        updateUnreadIndicator();
-    });
-
-    item.appendChild(link);
-    notificationsList.appendChild(item);
-});
-
-notificationsEmpty.hidden = studentNotifications.length > 0;
-notificationsList.hidden = studentNotifications.length === 0;
-updateUnreadIndicator();
-
 // Keep panel visibility and accessibility information in sync.
 function setNotificationsOpen(isOpen) {
     notificationsPanel.hidden = !isOpen;
     notificationsButton.setAttribute("aria-expanded", String(isOpen));
 }
 
+// Build links using the notifications returned by the backend.
+function displayNotifications() {
+    notificationsList.replaceChildren();
+
+    notifications.forEach(function (notification) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+
+        link.href =
+            "request-details.html?id=" +
+            encodeURIComponent(notification.requestId);
+
+        link.textContent = notification.text;
+        link.dataset.unread = String(!notification.readAt);
+
+        let saving = false;
+
+        // Save read status before following the notification link.
+        link.addEventListener("click", async function (event) {
+            // Preserve browser behavior for opening links in another tab.
+            if (
+                event.ctrlKey ||
+                event.metaKey ||
+                event.shiftKey ||
+                event.altKey
+            ) {
+                return;
+            }
+
+            event.preventDefault();
+
+            if (saving) {
+                return;
+            }
+
+            if (notification.readAt) {
+                window.location.href = link.href;
+                return;
+            }
+
+            saving = true;
+            notificationsEmpty.hidden = true;
+
+            try {
+                const response = await fetch(
+                    `/api/student/notifications/${encodeURIComponent(notification.id)}/read`,
+                    { method: "PATCH" }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Unable to mark notification as read.");
+                }
+
+                notification.readAt = new Date().toISOString();
+                link.dataset.unread = "false";
+                updateUnreadIndicator();
+
+                window.location.href = link.href;
+            } catch (error) {
+                console.error(error);
+
+                notificationsEmpty.textContent =
+                    "Unable to update this notification. Please try again.";
+                notificationsEmpty.hidden = false;
+            } finally {
+                saving = false;
+            }
+        });
+
+        item.appendChild(link);
+        notificationsList.appendChild(item);
+    });
+
+    notificationsEmpty.textContent = "No notifications.";
+    notificationsEmpty.hidden = notifications.length > 0;
+    notificationsList.hidden = notifications.length === 0;
+
+    updateUnreadIndicator();
+}
+
+// Load notifications for the temporary current student.
+async function loadNotifications() {
+    if (!isStudentPage) {
+        // Staff and administrator notifications will be connected later.
+        displayNotifications();
+        return;
+    }
+
+    try {
+        const response = await fetch("/api/student/notifications", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("Unable to load notifications.");
+        }
+
+        notifications = await response.json();
+        displayNotifications();
+    } catch (error) {
+        console.error(error);
+
+        notificationsEmpty.textContent =
+            "Unable to load notifications. Please try again.";
+        notificationsEmpty.hidden = false;
+
+        // Keep previously loaded notifications available.
+        updateUnreadIndicator();
+    }
+}
+
+// Open the panel and refresh its notifications.
 notificationsButton.addEventListener("click", function () {
-    setNotificationsOpen(notificationsPanel.hidden);
+    const opening = notificationsPanel.hidden;
+    setNotificationsOpen(opening);
+
+    if (opening) {
+        loadNotifications();
+    }
 });
 
 // Close when clicking outside the notification area.
@@ -144,3 +181,5 @@ document.addEventListener("keydown", function (event) {
         notificationsButton.focus();
     }
 });
+
+loadNotifications();

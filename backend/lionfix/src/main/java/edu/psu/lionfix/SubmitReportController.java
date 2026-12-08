@@ -29,6 +29,9 @@ import validation.Photo;
 import validation.ReportValidator;
 import validation.ValidationResult;
 
+import notification.Notification;
+import notification.NotificationMessages;
+
 // Validate and save new reports submitted by the temporary current student.
 @RestController
 public class SubmitReportController {
@@ -260,6 +263,24 @@ public class SubmitReportController {
                             upload.getSize()
                     );
                 }
+
+                // Build the submission notification using the existing notification code.
+Notification notification =
+NotificationMessages.reportSubmitted(studentId, newReportId);
+
+// Save the notification together with the report.
+jdbc.update("""
+INSERT INTO notifications (
+    recipient_id,
+    issue_report_id,
+    body
+)
+VALUES (?, ?, ?)
+""",
+notification.recipientId(),
+notification.issueReportId(),
+notification.body()
+);
 
                 return newReportId;
             });

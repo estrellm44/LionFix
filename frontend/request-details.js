@@ -38,11 +38,16 @@ function displayRequestDetails(request) {
             attachment.hidden = false;
         }
 
-        // Define the progress steps for the current page.
-        const statuses = document.body.dataset.view === "staff"
-            ? ["Submitted", "Pending", "Assigned", "In Progress", "Resolved", "Closed"]
-            : ["Submitted", "Pending", "Assigned", "In Progress", "Closed"];
-
+        // Show every stage for both students and staff.
+        const statuses = [
+            "Submitted",
+            "Pending",
+            "Assigned",
+            "In Progress",
+            "Resolved",
+            "Closed"
+        ];
+        
         const progressList = document.getElementById("status-progress");
 
         // Display the completed, current, and upcoming steps.
