@@ -1,6 +1,10 @@
 // Display administrator queues and the selected report's review.
 // Allow the administrator to compare student choices with AI suggestions.
 
+// Reports loaded from SQLite through the administrator API.
+let requests = [];
+let staffMembers = [];
+
 // Find the queue controls and report table.
 const newQueueButton = document.getElementById("new-queue-button");
 const resolvedQueueButton = document.getElementById("resolved-queue-button");
@@ -142,7 +146,7 @@ issuesList.addEventListener("click", function (event) {
     ].filter(Boolean).join(" · ");
 
     document.getElementById("review-category").textContent =
-        selectedRequest.category || "Not recorded";
+        selectedRequest.studentCategory || "Not recorded";
 
     document.getElementById("review-comments").textContent =
         selectedRequest.additionalComments?.trim() ||
@@ -188,7 +192,7 @@ issuesList.addEventListener("click", function (event) {
 
     // Restore the student's category without changing the priority.
     keepStudentButton.onclick = function () {
-        categorySelect.value = selectedRequest.category || "";
+        categorySelect.value = selectedRequest.studentCategory || "";
 
         feedback.textContent = categorySelect.value
             ? "Student category selected. Review the final priority."
@@ -324,85 +328,99 @@ issuesList.addEventListener("click", function (event) {
         assignButton.disabled = !staffSelect.value;
     };
 
-    // Save the final classification and department on this report.
-    function saveReviewChoices() {
-        selectedRequest.category = categorySelect.value;
-        selectedRequest.priority = prioritySelect.value;
-        selectedRequest.department = departmentSelect.value;
-        selectedRequest.updatedTime = new Date().toISOString();
+    // Save the review and assignment choices through the backend.
+let savingAssignment = false;
+
+const pendingButton = document.getElementById("keep-pending-button");
+
+async function saveAssignment(keepPending) {
+    if (savingAssignment) {
+        return;
     }
 
-    // Assign the selected staff member and update the queue.
-    classificationForm.onsubmit = function (event) {
-        event.preventDefault();
+    // Category, priority, and department are required for either action.
+    const reviewFields = [
+        categorySelect,
+        prioritySelect,
+        departmentSelect
+    ];
 
-        if (!classificationForm.reportValidity()) {
+    for (const field of reviewFields) {
+        if (!field.reportValidity()) {
             return;
         }
+    }
 
-        // Check that the selected staff member is still available
-        // and belongs to the chosen department.
-        const selectedStaff = staffMembers.find(function (staff) {
-            return String(staff.id) === staffSelect.value &&
-                staff.department === departmentSelect.value &&
-                staff.available &&
-                staff.active;
-        });
-
-        if (!selectedStaff) {
-            assignmentFeedback.textContent =
-                "Select an available staff member.";
-            return;
-        }
-
-        saveReviewChoices();
-
-        selectedRequest.assignedStaffId = selectedStaff.id;
-        selectedRequest.status = "Assigned";
-
-        // Assigned reports leave the New & unassigned queue.
-        displayAdministratorIssues();
-    };
-
-    // Save the review without assigning a staff member.
-    const pendingButton = document.getElementById("keep-pending-button");
-
-    pendingButton.onclick = function () {
-        // Staff selection is not required when keeping a report pending.
-        const reviewFields = [
-            categorySelect,
-            prioritySelect,
-            departmentSelect
-        ];
-
-        for (const field of reviewFields) {
-            if (!field.reportValidity()) {
-                return;
-            }
-        }
-
-        saveReviewChoices();
-
-        selectedRequest.assignedStaffId = null;
-        selectedRequest.status = "Pending";
-
-        // Refresh the table, then reopen this pending report.
-        displayAdministratorIssues();
-
-        // Find the newly created Review button for this report.
-        const refreshedButton = Array.from(
-            issuesList.querySelectorAll("button[data-request-id]")
-        ).find(function (reviewButton) {
-            return reviewButton.dataset.requestId === String(selectedRequest.id);
-        });
-
-        if (refreshedButton) {
-            refreshedButton.click();
-        }
-
+    if (!keepPending && !staffSelect.value) {
         assignmentFeedback.textContent =
-            "Review saved. This report is pending staff assignment.";
-    };
+            "Select an available staff member.";
+        return;
+    }
+
+    savingAssignment = true;
+    assignButton.disabled = true;
+    pendingButton.disabled = true;
+    assignmentFeedback.textContent = "Saving review...";
+
+    try {
+        const response = await fetch(
+            `/api/administrator/issues/${encodeURIComponent(selectedRequest.id)}/assignment`,
+            {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    category: categorySelect.value,
+                    priority: prioritySelect.value,
+                    department: departmentSelect.value,
+                    staffId: keepPending
+                        ? null
+                        : Number(staffSelect.value),
+                    keepPending
+                })
+            }
+        );
+
+        const result = await response.json().catch(function () {
+            return null;
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                result?.detail ||
+                result?.message ||
+                (response.status === 409
+                    ? "The report changed. Refresh before trying again."
+                    : "Unable to save the review. Please try again.")
+            );
+        }
+
+        // Reload the reports and staff from SQLite.
+        await loadAdministratorIssues();
+
+
+    } catch (error) {
+        console.error(error);
+        assignmentFeedback.textContent = error.message;
+    } finally {
+        savingAssignment = false;
+        pendingButton.disabled = false;
+        assignButton.disabled =
+            staffSelect.disabled || !staffSelect.value;
+    }
+}
+
+// Assign the selected staff member.
+classificationForm.onsubmit = function (event) {
+    event.preventDefault();
+    saveAssignment(false);
+};
+
+// Save the review without assigning anyone.
+pendingButton.onclick = function () {
+    saveAssignment(true);
+};
 
     // Show resolution review only for reports marked Resolved.
     const resolutionReview =
@@ -443,56 +461,80 @@ issuesList.addEventListener("click", function (event) {
         resolutionComment.setCustomValidity("");
     };
 
-    // Save the administrator's decision.
-    resolutionForm.onsubmit = function (event) {
-        event.preventDefault();
+    // Save the administrator's decision to SQLite.
+resolutionForm.onsubmit = async function (event) {
+    event.preventDefault();
 
-        if (selectedRequest.status !== "Resolved") {
-            return;
-        }
+    const submitButton = resolutionForm.querySelector(
+        'button[type="submit"]'
+    );
 
-        const decision = resolutionDecision.value;
-        const note = resolutionComment.value.trim();
+    if (submitButton.disabled || selectedRequest.status !== "Resolved") {
+        return;
+    }
 
-        if (decision === "In Progress" && !note) {
-            resolutionComment.setCustomValidity(
-                "Explain what still needs to be fixed."
+    const decision = resolutionDecision.value;
+    const note = resolutionComment.value.trim();
+
+    resolutionComment.setCustomValidity("");
+
+    if (decision === "In Progress" && !note) {
+        resolutionComment.setCustomValidity(
+            "Explain what still needs to be fixed."
+        );
+    } else if (note.length > 2000) {
+        resolutionComment.setCustomValidity(
+            "Keep the review note to 2000 characters or fewer."
+        );
+    }
+
+    if (!resolutionForm.reportValidity()) {
+        return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = "Saving...";
+    resolutionFeedback.textContent = "";
+
+    try {
+        const response = await fetch(
+            `/api/administrator/issues/${encodeURIComponent(selectedRequest.id)}/resolution`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    status: decision,
+                    note
+                })
+            }
+        );
+
+        const result = await response.json().catch(function () {
+            return null;
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                result?.detail ||
+                result?.message ||
+                (response.status === 409
+                    ? "The report changed. Refresh before trying again."
+                    : "Unable to save the decision. Please try again.")
             );
-        } else {
-            resolutionComment.setCustomValidity("");
         }
 
-        if (!resolutionForm.reportValidity()) {
-            return;
-        }
-
-        selectedRequest.status = decision;
-        selectedRequest.updatedTime = new Date().toISOString();
-
-        // Keep a history of administrator decisions.
-        selectedRequest.resolutionReviews ??= [];
-        selectedRequest.resolutionReviews.push({
-            decision,
-            note,
-            reviewedAt: selectedRequest.updatedTime
-        });
-
-        // Add the decision to the report's updates.
-        selectedRequest.messages ??= [];
-        selectedRequest.messages.push({
-            type: "update",
-            author: "Administrator",
-            text: decision === "Closed"
-                ? "Report closed." + (note ? " " + note : "")
-                : "Returned for more work: " + note,
-            postedAt: selectedRequest.updatedTime,
-            needsReply: false,
-            replies: []
-        });
-
-        // Closed and returned reports leave the Ready to close queue.
-        displayAdministratorIssues();
-    };
+        // Refresh queues and analytics, and close the review card.
+        await loadAdministratorIssues();
+    } catch (error) {
+        console.error(error);
+        resolutionFeedback.textContent = error.message;
+    } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = "Save decision";
+    }
+};
 
     // Show the review after filling in its contents.
     reviewSection.hidden = false;
@@ -502,9 +544,6 @@ issuesList.addEventListener("click", function (event) {
 classificationForm.addEventListener("submit", function (event) {
     event.preventDefault();
 });
-
-// Fill the queue when the page loads.
-displayAdministratorIssues();
 
 // Display the sample staff accounts.
 const usersList = document.getElementById("administrator-users-list");
@@ -736,4 +775,46 @@ function displayAnalytics() {
         closed;
 }
 
-displayAnalytics();
+// Load database reports before displaying queues and analytics.
+async function loadAdministratorIssues() {
+    queueEmpty.textContent = "Loading reports...";
+    queueEmpty.hidden = false;
+    issuesList.closest("table").hidden = true;
+    reviewSection.hidden = true;
+
+    try {
+        // Load reports and staff before enabling the review interface.
+const [reportsResponse, staffResponse] = await Promise.all([
+    fetch("/api/administrator/issues", { cache: "no-store" }),
+    fetch("/api/administrator/staff", { cache: "no-store" })
+]);
+
+if (!reportsResponse.ok || !staffResponse.ok) {
+    throw new Error("Could not load administrator data.");
+}
+
+const [reports, staff] = await Promise.all([
+    reportsResponse.json(),
+    staffResponse.json()
+]);
+
+requests = reports;
+staffMembers = staff;
+
+displayStaffAccounts();
+
+        queueEmpty.textContent = "No reports in this queue.";
+        displayAdministratorIssues();
+    } catch (error) {
+        console.error(error);
+
+        queueEmpty.textContent =
+            "Unable to load reports. Please try refreshing.";
+        queueEmpty.hidden = false;
+
+        newQueueCount.textContent = "—";
+        resolvedQueueCount.textContent = "—";
+    }
+}
+
+loadAdministratorIssues();
