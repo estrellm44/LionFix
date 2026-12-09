@@ -1,0 +1,182 @@
+package edu.psu.lionfix.service;
+
+import edu.psu.lionfix.dto.AssignmentRequest;
+import edu.psu.lionfix.repository.AssignmentRepository;
+
+import java.util.HashSet;
+import java.util.List;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import assignment.AssignmentDecision;
+import assignment.AssignmentRules;
+import notification.Notification;
+import notification.NotificationMessages;
+import workflow.IssueStatus;
+
+@Service
+public class AssignmentService {
+
+    private final AssignmentRepository repository;
+
+    public AssignmentService(AssignmentRepository repository) {
+        this.repository = repository;
+    }
+
+    public record AssignmentResult(String status, String message) {
+    }
+
+    // The controller translates this failure into an HTTP response.
+    public static class AssignmentException extends RuntimeException {
+
+        private final int statusCode;
+
+        public AssignmentException(int statusCode, String message) {
+            super(message);
+            this.statusCode = statusCode;
+        }
+
+        public int statusCode() {
+            return statusCode;
+        }
+    }
+
+    // All writes succeed together or roll back together.
+    @Transactional
+    public AssignmentResult assignReport(
+            long reportId,
+            AssignmentRequest input) {
+
+        // Keep the current prototype identity until sign-in is connected.
+        long administratorId = repository
+                .findAdministratorId("plutarch@example.com")
+                .orElseThrow(() -> new AssignmentException(
+                        403,
+                        "Administrator account unavailable"
+                ));
+
+        String category = trimmed(input.category());
+        String priority = trimmed(input.priority());
+        String department = trimmed(input.department());
+
+        if (!input.keepPending()
+                && (category.isEmpty()
+                        || priority.isEmpty()
+                        || department.isEmpty())) {
+
+            throw new AssignmentException(
+                    400,
+                    "Choose a category, priority, and department."
+            );
+        }
+
+        Long categoryId = null;
+
+        if (!category.isEmpty()) {
+            categoryId = repository.findActiveCategoryId(category)
+                    .orElseThrow(() -> new AssignmentException(
+                            400,
+                            "Choose a valid category."
+                    ));
+        }
+
+        Long departmentId = null;
+
+        if (!department.isEmpty()) {
+            departmentId = repository.findDepartmentId(department)
+                    .orElseThrow(() -> new AssignmentException(
+                            400,
+                            "Choose a valid department."
+                    ));
+        }
+
+        if (!priority.isEmpty()
+                && !List.of("Low", "Medium", "High").contains(priority)) {
+
+            throw new AssignmentException(
+                    400,
+                    "Choose Low, Medium, or High priority."
+            );
+        }
+
+        AssignmentRepository.ReportData report =
+                repository.findReport(reportId)
+                        .orElseThrow(() -> new AssignmentException(
+                                404,
+                                "Request not found"
+                        ));
+
+        if (repository.hasCurrentAssignment(reportId)) {
+            throw new AssignmentException(
+                    409,
+                    "This report already has a staff assignment."
+            );
+        }
+
+        AssignmentRules rules = new AssignmentRules(
+                new HashSet<>(repository.findDepartmentNames())
+        );
+
+        IssueStatus currentStatus = IssueStatus.fromText(report.status());
+
+        AssignmentDecision decision = input.keepPending()
+                ? rules.keepPending(currentStatus)
+                : rules.assign(
+                        currentStatus,
+                        input.department(),
+                        input.staffId(),
+                        repository.findStaffMembers()
+                );
+
+        if (decision.rejected()) {
+            throw new AssignmentException(
+                    decision.httpStatus(),
+                    decision.message()
+            );
+        }
+
+        int updated = repository.updateReport(
+                reportId,
+                categoryId,
+                priority.isEmpty() ? null : priority,
+                departmentId,
+                decision.newStatus().displayName(),
+                report.status()
+        );
+
+        if (updated != 1) {
+            throw new AssignmentException(
+                    409,
+                    "The report changed. Refresh before trying again."
+            );
+        }
+
+        // Keep pending saves choices without creating an assignment.
+        if (decision.assigneeId() != null) {
+            repository.insertAssignment(
+                    reportId,
+                    decision.assigneeId(),
+                    administratorId
+            );
+
+            for (Notification notification :
+                    NotificationMessages.reportAssigned(
+                            report.studentId(),
+                            decision.assigneeId(),
+                            reportId)) {
+
+                repository.insertNotification(notification);
+            }
+        }
+
+        return new AssignmentResult(
+                decision.newStatus().displayName(),
+                decision.message()
+        );
+    }
+
+    private String trimmed(String value) {
+        return value == null ? "" : value.trim();
+    }
+}

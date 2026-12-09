@@ -1,0 +1,156 @@
+package edu.psu.lionfix.service;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import edu.psu.lionfix.dto.ReplyRequest;
+import edu.psu.lionfix.repository.StudentRequestsRepository;
+
+import notification.Notification;
+import notification.NotificationMessages;
+
+// Coordinate student report access and inquiry replies.
+@Service
+public class StudentRequestsService {
+
+    private final StudentRequestsRepository repository;
+
+    // Preserve the temporary student identity until sign-in is connected.
+    private static final String STUDENT_EMAIL = "katniss@example.com";
+
+    private final Path uploadDirectory = Path.of("../../uploads")
+            .toAbsolutePath()
+            .normalize();
+
+    public StudentRequestsService(StudentRequestsRepository repository) {
+        this.repository = repository;
+    }
+
+    public static class StudentRequestException extends RuntimeException {
+
+        private final int statusCode;
+
+        public StudentRequestException(int statusCode, String message) {
+            super(message);
+            this.statusCode = statusCode;
+        }
+
+        public int statusCode() {
+            return statusCode;
+        }
+    }
+
+    public record AttachmentFile(Path path, String mimeType) {
+    }
+
+    public List<Map<String, Object>> getReports() {
+        return repository.findReports(STUDENT_EMAIL);
+    }
+
+    public Map<String, Object> getReport(long reportId) {
+        // Check ownership before loading messages or attachment information.
+        Map<String, Object> report =
+                repository.findReport(reportId, STUDENT_EMAIL)
+                        .orElseThrow(() -> new StudentRequestException(
+                                404,
+                                "Request not found"
+                        ));
+
+        List<Map<String, Object>> messages =
+                repository.findMessages(reportId);
+
+        for (Map<String, Object> message : messages) {
+            Number needsReply = (Number) message.get("needsReply");
+            message.put("needsReply", needsReply.intValue() == 1);
+
+            long messageId = ((Number) message.get("id")).longValue();
+
+            message.put(
+                    "replies",
+                    repository.findReplies(messageId)
+            );
+        }
+
+        report.put("messages", messages);
+
+        if (repository.hasAttachment(reportId)) {
+            report.put(
+                    "attachmentUrl",
+                    "/api/student/issues/" + reportId + "/attachment"
+            );
+        }
+
+        return report;
+    }
+
+    public AttachmentFile getAttachment(long reportId) {
+        StudentRequestsRepository.AttachmentData attachment =
+                repository.findAttachment(reportId, STUDENT_EMAIL)
+                        .orElseThrow(() -> new StudentRequestException(
+                                404,
+                                "Photo not found"
+                        ));
+
+        Path photoPath = uploadDirectory
+                .resolve(attachment.storageKey())
+                .normalize();
+
+        if (!photoPath.startsWith(uploadDirectory)
+                || !Files.isRegularFile(photoPath)
+                || !Files.isReadable(photoPath)) {
+
+            throw new StudentRequestException(404, "Photo not found");
+        }
+
+        return new AttachmentFile(photoPath, attachment.mimeType());
+    }
+
+    // Save the answer, inquiry state, timestamp, and notifications together.
+    @Transactional
+    public Map<String, String> replyToInquiry(
+            long reportId,
+            long messageId,
+            ReplyRequest input) {
+
+        String replyText = input.text() == null
+                ? ""
+                : input.text().trim();
+
+        if (replyText.isEmpty() || replyText.length() > 2000) {
+            throw new StudentRequestException(
+                    400,
+                    "Enter a reply between 1 and 2000 characters."
+            );
+        }
+
+        int updated = repository.markInquiryAnswered(
+                reportId,
+                messageId,
+                STUDENT_EMAIL
+        );
+
+        if (updated != 1) {
+            throw new StudentRequestException(
+                    409,
+                    "This inquiry is unavailable or no longer needs a reply."
+            );
+        }
+
+        repository.insertReply(reportId, messageId, replyText);
+        repository.updateReportTimestamp(reportId);
+
+        for (Long staffId : repository.findAssignedActiveStaff(reportId)) {
+            Notification notification =
+                    NotificationMessages.replyReceived(staffId, reportId);
+
+            repository.insertNotification(notification);
+        }
+
+        return Map.of("status", "Reply saved");
+    }
+}
