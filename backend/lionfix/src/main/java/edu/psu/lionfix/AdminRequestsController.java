@@ -333,7 +333,7 @@ public class AdminRequestsController {
                     priority = COALESCE(?, priority),
                     department_id = COALESCE(?, department_id),
                     status = ?,
-                    updated_at = CURRENT_TIMESTAMP
+                    updated_at = strftime('%Y-%m-%d %H:%M', 'now')
                 WHERE id = ?
                     AND status = ?
                 """,
@@ -479,7 +479,7 @@ public class AdminRequestsController {
         int updated = jdbc.update("""
                 UPDATE issue_reports
                 SET status = ?,
-                    updated_at = CURRENT_TIMESTAMP
+                    updated_at = strftime('%Y-%m-%d %H:%M', 'now')
                 WHERE id = ?
                     AND status = 'Resolved'
                 """, requested.displayName(), id);

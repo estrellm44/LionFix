@@ -1,11 +1,9 @@
 // Display administrator queues and the selected report's review.
-// Allow the administrator to compare student choices with AI suggestions.
-
-// Reports loaded from SQLite through the administrator API.
+// Load reports and staff accounts from SQLite through the backend.
 let requests = [];
 let staffMembers = [];
 
-// Find the queue controls and report table.
+// Queue and review elements.
 const newQueueButton = document.getElementById("new-queue-button");
 const resolvedQueueButton = document.getElementById("resolved-queue-button");
 const newQueueCount = document.getElementById("new-queue-count");
@@ -15,7 +13,7 @@ const queueEmpty = document.getElementById("administrator-queue-empty");
 const issuesList = document.getElementById("administrator-issues-list");
 const reviewSection = document.getElementById("administrator-review");
 
-// Find the classification controls inside the review section.
+// Classification controls.
 const classificationForm =
     document.getElementById("administrator-classification-form");
 
@@ -25,23 +23,70 @@ const keepStudentButton = document.getElementById("keep-student-choice");
 const useAiButton = document.getElementById("use-ai-recommendations");
 const feedback = document.getElementById("classification-feedback");
 
-// Start with reports awaiting assignment.
+// Queue and pagination state.
 let currentQueue = "new";
+const administratorReportsPerPage = 10;
+let administratorCurrentPage = 1;
+let administratorTotalPages = 1;
 
-// Check whether a value is available in a dropdown.
+// Ignore outdated duplicate responses when another report is opened.
+let duplicateLookupVersion = 0;
+
+// Create pagination controls below the report table.
+const administratorPagination = document.createElement("div");
+administratorPagination.id = "administrator-pagination";
+administratorPagination.hidden = true;
+administratorPagination.setAttribute("role", "group");
+administratorPagination.setAttribute("aria-label", "Report pages");
+
+const administratorPrevious = document.createElement("button");
+administratorPrevious.type = "button";
+administratorPrevious.textContent = "Previous";
+
+const administratorPageNumber = document.createElement("span");
+administratorPageNumber.setAttribute("role", "status");
+
+const administratorNext = document.createElement("button");
+administratorNext.type = "button";
+administratorNext.textContent = "Next";
+
+administratorPagination.append(
+    administratorPrevious,
+    administratorPageNumber,
+    administratorNext
+);
+
+issuesList.closest(".administrator-table-wrap")
+    .after(administratorPagination);
+
+// Check whether a value exists in a dropdown.
 function hasOption(select, value) {
     return Boolean(value) && Array.from(select.options).some(function (option) {
         return option.value === value;
     });
 }
 
-// Display reports belonging to the selected queue.
+// Read a backend error response.
+async function readResponse(response, fallbackMessage) {
+    const result = await response.json().catch(function () {
+        return null;
+    });
+
+    if (!response.ok) {
+        throw new Error(
+            result?.detail ||
+            result?.message ||
+            fallbackMessage
+        );
+    }
+
+    return result;
+}
+
+// Display one page from the selected report queue.
 function displayAdministratorIssues() {
     displayAnalytics();
-
     issuesList.replaceChildren();
-
-    // Hide the previous report when switching queues.
     reviewSection.hidden = true;
 
     const unassignedReports = requests.filter(function (request) {
@@ -55,11 +100,11 @@ function displayAdministratorIssues() {
         return request.status === "Resolved";
     });
 
+    // Counts include all matching reports.
     newQueueCount.textContent = unassignedReports.length;
     resolvedQueueCount.textContent = resolvedReports.length;
 
     const showingNew = currentQueue === "new";
-
     const queueReports = showingNew
         ? unassignedReports
         : resolvedReports;
@@ -71,15 +116,36 @@ function displayAdministratorIssues() {
     newQueueButton.setAttribute("aria-pressed", String(showingNew));
     resolvedQueueButton.setAttribute("aria-pressed", String(!showingNew));
 
-    // Show the newest reports first.
     queueReports.sort(function (a, b) {
-        return new Date(b.createdTime) - new Date(a.createdTime);
+        return new Date(b.createdTime) - new Date(a.createdTime) ||
+            Number(b.id) - Number(a.id);
     });
 
-    queueEmpty.hidden = queueReports.length > 0;
-    issuesList.closest("table").hidden = queueReports.length === 0;
+    const hasReports = queueReports.length > 0;
 
-    queueReports.forEach(function (request) {
+    queueEmpty.hidden = hasReports;
+    issuesList.closest("table").hidden = !hasReports;
+
+    administratorTotalPages = Math.max(
+        1,
+        Math.ceil(queueReports.length / administratorReportsPerPage)
+    );
+
+    // Keep the page valid when assignment or closure removes a report.
+    administratorCurrentPage = Math.max(
+        1,
+        Math.min(administratorCurrentPage, administratorTotalPages)
+    );
+
+    const startIndex =
+        (administratorCurrentPage - 1) * administratorReportsPerPage;
+
+    const pageReports = queueReports.slice(
+        startIndex,
+        startIndex + administratorReportsPerPage
+    );
+
+    pageReports.forEach(function (request) {
         const row = issuesList.insertRow();
 
         const reportNumber = document.createElement("th");
@@ -98,20 +164,47 @@ function displayAdministratorIssues() {
 
         row.insertCell().appendChild(reviewButton);
     });
+
+    administratorPagination.hidden =
+        !hasReports || administratorTotalPages <= 1;
+
+    administratorPageNumber.textContent =
+        `Page ${administratorCurrentPage} of ${administratorTotalPages}`;
+
+    administratorPrevious.disabled = administratorCurrentPage === 1;
+    administratorNext.disabled =
+        administratorCurrentPage === administratorTotalPages;
 }
 
-// Switch between the two queues.
+// Switch queues and return to the first page.
 newQueueButton.addEventListener("click", function () {
     currentQueue = "new";
+    administratorCurrentPage = 1;
     displayAdministratorIssues();
 });
 
 resolvedQueueButton.addEventListener("click", function () {
     currentQueue = "resolved";
+    administratorCurrentPage = 1;
     displayAdministratorIssues();
 });
 
-// Display the report selected with a Review button.
+// Move between report pages.
+administratorPrevious.addEventListener("click", function () {
+    if (administratorCurrentPage > 1) {
+        administratorCurrentPage--;
+        displayAdministratorIssues();
+    }
+});
+
+administratorNext.addEventListener("click", function () {
+    if (administratorCurrentPage < administratorTotalPages) {
+        administratorCurrentPage++;
+        displayAdministratorIssues();
+    }
+});
+
+// Open the report selected with a Review button.
 issuesList.addEventListener("click", function (event) {
     const button = event.target.closest("button[data-request-id]");
 
@@ -123,14 +216,14 @@ issuesList.addEventListener("click", function (event) {
         return String(request.id) === button.dataset.requestId;
     });
 
-    if (!selectedRequest) {
-        return;
+    if (selectedRequest) {
+        openReportReview(selectedRequest);
     }
+});
 
-    // Display the report heading and status.
-    document.getElementById("review-id").textContent =
-        selectedRequest.id;
-
+// Fill and display the selected report's review card.
+function openReportReview(selectedRequest) {
+    document.getElementById("review-id").textContent = selectedRequest.id;
     document.getElementById("review-title").textContent =
         selectedRequest.description;
 
@@ -138,7 +231,6 @@ issuesList.addEventListener("click", function (event) {
     statusBadge.textContent = selectedRequest.status;
     statusBadge.dataset.status = selectedRequest.status;
 
-    // Display the original report information.
     document.getElementById("review-location").textContent = [
         selectedRequest.campus,
         selectedRequest.building,
@@ -152,7 +244,7 @@ issuesList.addEventListener("click", function (event) {
         selectedRequest.additionalComments?.trim() ||
         "No additional comments provided.";
 
-    // Show the photo only when this report has an attachment.
+    // Display the attached photo when one exists.
     const attachment = document.getElementById("review-attachment");
     const image = document.getElementById("review-attachment-image");
 
@@ -164,60 +256,23 @@ issuesList.addEventListener("click", function (event) {
         image.removeAttribute("src");
     }
 
-    // Fill the final choices with the report's current values.
+    // Restore current classification choices.
     categorySelect.value = selectedRequest.category || "";
     prioritySelect.value = selectedRequest.priority || "";
     feedback.textContent = "";
 
-    // Resolved reports no longer need the classification controls.
     classificationForm.hidden = selectedRequest.status === "Resolved";
 
-    // Display sample AI recommendations from the request data.
-    const recommendation = selectedRequest.aiRecommendation;
-
-    document.getElementById("review-ai-category").textContent =
-        recommendation?.category || "No recommendation available";
-
-    document.getElementById("review-ai-priority").textContent =
-        recommendation?.priority || "No recommendation available";
-
-    document.getElementById("review-ai-department").textContent =
-        recommendation?.department || "No recommendation available";
-
-    // Enable the AI button only when both suggestions match our options.
-    useAiButton.disabled = !(
-        hasOption(categorySelect, recommendation?.category) &&
-        hasOption(prioritySelect, recommendation?.priority)
-    );
-
-    // Restore the student's category without changing the priority.
-    keepStudentButton.onclick = function () {
-        categorySelect.value = selectedRequest.studentCategory || "";
-
-        feedback.textContent = categorySelect.value
-            ? "Student category selected. Review the final priority."
-            : "Choose a category from the list.";
-    };
-
-    // Copy the suggested category and priority into the final choices.
-    useAiButton.onclick = function () {
-        categorySelect.value = recommendation.category;
-        prioritySelect.value = recommendation.priority;
-
-        feedback.textContent =
-            "AI suggestions selected. You can still change the final choices.";
-    };
-
-    // Load possible duplicates and previous decisions from the database.
-    loadDuplicateCandidates(selectedRequest.id);
-
-    // Find the assignment controls.
+    // Assignment controls.
     const departmentSelect = document.getElementById("review-department");
     const staffSelect = document.getElementById("review-staff");
     const assignButton = document.getElementById("assign-staff-button");
+    const pendingButton = document.getElementById("keep-pending-button");
     const assignmentFeedback = document.getElementById("assignment-feedback");
 
-    // Show available staff from the selected department.
+    let savingAssignment = false;
+
+    // Display available staff belonging to the selected department.
     function displayDepartmentStaff() {
         staffSelect.replaceChildren();
         assignButton.disabled = true;
@@ -253,109 +308,151 @@ issuesList.addEventListener("click", function (event) {
         assignmentFeedback.textContent = "";
     }
 
-    // Restore the department when reopening a pending report.
     departmentSelect.value = selectedRequest.department || "";
     displayDepartmentStaff();
 
     departmentSelect.onchange = displayDepartmentStaff;
 
     staffSelect.onchange = function () {
-        assignButton.disabled = !staffSelect.value;
+        assignButton.disabled =
+            savingAssignment || !staffSelect.value;
     };
 
-    // Save the review and assignment choices through the backend.
-let savingAssignment = false;
+    // Display the recommendation saved by the classifier.
+    const recommendation = selectedRequest.aiRecommendation;
 
-const pendingButton = document.getElementById("keep-pending-button");
+    document.getElementById("review-ai-category").textContent =
+        recommendation?.category || "No recommendation available";
 
-async function saveAssignment(keepPending) {
-    if (savingAssignment) {
-        return;
-    }
+    document.getElementById("review-ai-priority").textContent =
+        recommendation?.priority || "No recommendation available";
 
-    // Require complete choices only when assigning a staff member.
-    if (!keepPending) {
-        const reviewFields = [
-            categorySelect,
-            prioritySelect,
-            departmentSelect,
-            staffSelect
-        ];
+    document.getElementById("review-ai-department").textContent =
+        recommendation?.department || "No recommendation available";
 
-        for (const field of reviewFields) {
-            if (!field.reportValidity()) {
+    useAiButton.disabled = !(
+        hasOption(categorySelect, recommendation?.category) &&
+        hasOption(prioritySelect, recommendation?.priority)
+    );
+
+    keepStudentButton.onclick = function () {
+        categorySelect.value = selectedRequest.studentCategory || "";
+
+        feedback.textContent = categorySelect.value
+            ? "Student category selected. Review the final priority."
+            : "Choose a category from the list.";
+    };
+
+    // Copy suggested choices while leaving the administrator in control.
+    useAiButton.onclick = function () {
+        if (!recommendation) {
+            return;
+        }
+
+        categorySelect.value = recommendation.category;
+        prioritySelect.value = recommendation.priority;
+
+        if (hasOption(departmentSelect, recommendation.department)) {
+            departmentSelect.value = recommendation.department;
+            displayDepartmentStaff();
+        }
+
+        feedback.textContent =
+            "AI suggestions selected. You can still change the final choices.";
+    };
+
+    loadDuplicateCandidates(selectedRequest.id);
+
+    // Save classification and assignment choices.
+    async function saveAssignment(keepPending) {
+        if (savingAssignment) {
+            return;
+        }
+
+        // Keep pending accepts incomplete choices.
+        if (!keepPending) {
+            const reviewFields = [
+                categorySelect,
+                prioritySelect,
+                departmentSelect,
+                staffSelect
+            ];
+
+            for (const field of reviewFields) {
+                if (!field.reportValidity()) {
+                    return;
+                }
+            }
+
+            if (!staffSelect.value) {
+                assignmentFeedback.textContent =
+                    "Select an available staff member.";
                 return;
             }
         }
 
-        if (!staffSelect.value) {
-            assignmentFeedback.textContent =
-                "Select an available staff member.";
-            return;
-        }
-    }
+        savingAssignment = true;
+        assignButton.disabled = true;
+        pendingButton.disabled = true;
+        assignmentFeedback.textContent = "Saving review...";
 
-    savingAssignment = true;
-    assignButton.disabled = true;
-    pendingButton.disabled = true;
-    assignmentFeedback.textContent = "Saving review...";
-
-    try {
-        const response = await fetch(
-            `/api/administrator/issues/${encodeURIComponent(selectedRequest.id)}/assignment`,
-            {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    category: categorySelect.value,
-                    priority: prioritySelect.value,
-                    department: departmentSelect.value,
-                    staffId: keepPending
-                        ? null
-                        : Number(staffSelect.value),
-                    keepPending
-                })
-            }
-        );
-
-        const result = await response.json().catch(function () {
-            return null;
-        });
-
-        if (!response.ok) {
-            throw new Error(
-                result?.detail ||
-                result?.message ||
-                (response.status === 409
-                    ? "The report changed. Refresh before trying again."
-                    : "Unable to save the review. Please try again.")
+        try {
+            const response = await fetch(
+                `/api/administrator/issues/${encodeURIComponent(selectedRequest.id)}/assignment`,
+                {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        category: categorySelect.value,
+                        priority: prioritySelect.value,
+                        department: departmentSelect.value,
+                        staffId: keepPending
+                            ? null
+                            : Number(staffSelect.value),
+                        keepPending
+                    })
+                }
             );
+
+            await readResponse(
+                response,
+                response.status === 409
+                    ? "The report changed. Refresh before trying again."
+                    : "Unable to save the review. Please try again."
+            );
+
+            reviewSection.hidden = true;
+            await loadAdministratorIssues();
+        } catch (error) {
+            console.error(error);
+            assignmentFeedback.textContent = error.message;
+        } finally {
+            savingAssignment = false;
+            pendingButton.disabled = false;
+            assignButton.disabled =
+                staffSelect.disabled || !staffSelect.value;
         }
-
-        // Close the review only after the backend confirms the save.
-        reviewSection.hidden = true;
-
-        // Refresh the queues, counts, and saved report choices.
-        await loadAdministratorIssues();
-    } catch (error) {
-        console.error(error);
-        assignmentFeedback.textContent = error.message;
-    } finally {
-        savingAssignment = false;
-        pendingButton.disabled = false;
-        assignButton.disabled =
-            staffSelect.disabled || !staffSelect.value;
     }
+
+    // Assign staff when the classification form is submitted.
+    classificationForm.onsubmit = function (event) {
+        event.preventDefault();
+        saveAssignment(false);
+    };
+
+    // Save incomplete choices and keep the report pending.
+    pendingButton.onclick = function () {
+        saveAssignment(true);
+    };
+
+    configureResolutionReview(selectedRequest);
+    reviewSection.hidden = false;
 }
 
-// Save the review without assigning anyone.
-pendingButton.onclick = function () {
-    saveAssignment(true);
-};
-
-    // Show resolution review only for reports marked Resolved.
+// Configure administrator review of a staff resolution.
+function configureResolutionReview(selectedRequest) {
     const resolutionReview =
         document.getElementById("administrator-resolution-review");
 
@@ -376,13 +473,11 @@ pendingButton.onclick = function () {
     document.getElementById("review-resolution-note").textContent =
         selectedRequest.resolutionNote || "No resolution note provided.";
 
-    // Clear the previous report's review inputs.
     resolutionForm.reset();
     resolutionComment.required = false;
     resolutionComment.setCustomValidity("");
     resolutionFeedback.textContent = "";
 
-    // Require an explanation when returning work to staff.
     resolutionDecision.onchange = function () {
         resolutionComment.required =
             resolutionDecision.value === "In Progress";
@@ -394,91 +489,238 @@ pendingButton.onclick = function () {
         resolutionComment.setCustomValidity("");
     };
 
-    // Save the administrator's decision to SQLite.
-resolutionForm.onsubmit = async function (event) {
-    event.preventDefault();
+    resolutionForm.onsubmit = async function (event) {
+        event.preventDefault();
 
-    const submitButton = resolutionForm.querySelector(
-        'button[type="submit"]'
-    );
-
-    if (submitButton.disabled || selectedRequest.status !== "Resolved") {
-        return;
-    }
-
-    const decision = resolutionDecision.value;
-    const note = resolutionComment.value.trim();
-
-    resolutionComment.setCustomValidity("");
-
-    if (decision === "In Progress" && !note) {
-        resolutionComment.setCustomValidity(
-            "Explain what still needs to be fixed."
-        );
-    } else if (note.length > 2000) {
-        resolutionComment.setCustomValidity(
-            "Keep the review note to 2000 characters or fewer."
-        );
-    }
-
-    if (!resolutionForm.reportValidity()) {
-        return;
-    }
-
-    submitButton.disabled = true;
-    submitButton.textContent = "Saving...";
-    resolutionFeedback.textContent = "";
-
-    try {
-        const response = await fetch(
-            `/api/administrator/issues/${encodeURIComponent(selectedRequest.id)}/resolution`,
-            {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    status: decision,
-                    note
-                })
-            }
+        const submitButton = resolutionForm.querySelector(
+            'button[type="submit"]'
         );
 
-        const result = await response.json().catch(function () {
-            return null;
-        });
+        if (submitButton.disabled || selectedRequest.status !== "Resolved") {
+            return;
+        }
 
-        if (!response.ok) {
-            throw new Error(
-                result?.detail ||
-                result?.message ||
-                (response.status === 409
-                    ? "The report changed. Refresh before trying again."
-                    : "Unable to save the decision. Please try again.")
+        const decision = resolutionDecision.value;
+        const note = resolutionComment.value.trim();
+
+        resolutionComment.setCustomValidity("");
+
+        if (decision === "In Progress" && !note) {
+            resolutionComment.setCustomValidity(
+                "Explain what still needs to be fixed."
+            );
+        } else if (note.length > 2000) {
+            resolutionComment.setCustomValidity(
+                "Keep the review note to 2000 characters or fewer."
             );
         }
 
-        // Refresh queues and analytics, and close the review card.
-        await loadAdministratorIssues();
+        if (!resolutionForm.reportValidity()) {
+            return;
+        }
+
+        submitButton.disabled = true;
+        submitButton.textContent = "Saving...";
+        resolutionFeedback.textContent = "";
+
+        try {
+            const response = await fetch(
+                `/api/administrator/issues/${encodeURIComponent(selectedRequest.id)}/resolution`,
+                {
+                    method: "PATCH",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        status: decision,
+                        note
+                    })
+                }
+            );
+
+            await readResponse(
+                response,
+                response.status === 409
+                    ? "The report changed. Refresh before trying again."
+                    : "Unable to save the decision. Please try again."
+            );
+
+            await loadAdministratorIssues();
+        } catch (error) {
+            console.error(error);
+            resolutionFeedback.textContent = error.message;
+        } finally {
+            submitButton.disabled = false;
+            submitButton.textContent = "Save decision";
+        }
+    };
+}
+
+// Find possible duplicates and display saved decisions.
+async function loadDuplicateCandidates(requestId) {
+    const version = ++duplicateLookupVersion;
+    const section = document.getElementById("review-duplicate");
+
+    section.replaceChildren();
+    section.hidden = false;
+
+    const heading = document.createElement("h3");
+    heading.id = "duplicate-heading";
+    heading.textContent = "Possible duplicates";
+
+    const duplicateFeedback = document.createElement("p");
+    duplicateFeedback.setAttribute("role", "status");
+    duplicateFeedback.textContent = "Checking for possible duplicates...";
+
+    section.append(heading, duplicateFeedback);
+
+    try {
+        const response = await fetch(
+            `/api/administrator/issues/${encodeURIComponent(requestId)}/duplicates`,
+            { method: "POST" }
+        );
+
+        const candidates = await readResponse(
+            response,
+            "Unable to check for duplicates."
+        );
+
+        if (version !== duplicateLookupVersion) {
+            return;
+        }
+
+        duplicateFeedback.textContent = candidates.length === 0
+            ? "No possible duplicates found."
+            : "Compare the reports before confirming a link.";
+
+        candidates.forEach(function (candidate) {
+            const card = document.createElement("article");
+            card.className = "duplicate-candidate";
+
+            const title = document.createElement("h4");
+            title.textContent =
+                `LF-${candidate.requestId} · ${candidate.description}`;
+
+            const location = document.createElement("p");
+            location.textContent = [
+                candidate.campus,
+                candidate.building,
+                candidate.specific_location
+            ].filter(Boolean).join(" · ");
+
+            const details = document.createElement("details");
+
+            const summary = document.createElement("summary");
+            summary.textContent = "Compare report details";
+
+            const classification = document.createElement("p");
+            classification.textContent =
+                `Category: ${candidate.category} · Status: ${candidate.status}`;
+
+            const comments = document.createElement("p");
+            comments.textContent =
+                candidate.additionalComments?.trim() ||
+                "No additional comments provided.";
+
+            details.append(summary, classification, comments);
+
+            const actions = document.createElement("div");
+
+            const confirmButton = document.createElement("button");
+            confirmButton.type = "button";
+            confirmButton.textContent = "Confirm and link";
+
+            const dismissButton = document.createElement("button");
+            dismissButton.type = "button";
+            dismissButton.textContent = "Not a duplicate";
+
+            const result = document.createElement("p");
+            result.setAttribute("role", "status");
+
+            actions.append(confirmButton, " ", dismissButton);
+            card.append(title, location, details, actions, result);
+            section.appendChild(card);
+
+            let saving = false;
+
+            function displayDecision() {
+                confirmButton.disabled =
+                    saving || candidate.decision === "Confirmed";
+
+                dismissButton.disabled =
+                    saving || candidate.decision === "Dismissed";
+
+                if (candidate.decision === "Confirmed") {
+                    result.textContent =
+                        "Reports linked. Both reports will continue.";
+                } else if (candidate.decision === "Dismissed") {
+                    result.textContent = "Marked as not a duplicate.";
+                } else {
+                    result.textContent = "Awaiting administrator review.";
+                }
+            }
+
+            async function saveDecision(decision) {
+                if (saving) {
+                    return;
+                }
+
+                saving = true;
+                displayDecision();
+                result.textContent = "Saving decision...";
+
+                try {
+                    const response = await fetch(
+                        `/api/administrator/issues/${encodeURIComponent(requestId)}` +
+                        `/duplicates/${encodeURIComponent(candidate.candidateId)}`,
+                        {
+                            method: "PATCH",
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+                            body: JSON.stringify({ decision })
+                        }
+                    );
+
+                    const body = await readResponse(
+                        response,
+                        "Unable to save the duplicate decision."
+                    );
+
+                    candidate.decision = body.decision;
+                    saving = false;
+                    displayDecision();
+                } catch (error) {
+                    console.error(error);
+                    saving = false;
+                    displayDecision();
+
+                    result.textContent =
+                        "Unable to save the decision. Please try again.";
+                }
+            }
+
+            confirmButton.addEventListener("click", function () {
+                saveDecision("Confirmed");
+            });
+
+            dismissButton.addEventListener("click", function () {
+                saveDecision("Dismissed");
+            });
+
+            displayDecision();
+        });
     } catch (error) {
         console.error(error);
-        resolutionFeedback.textContent = error.message;
-    } finally {
-        submitButton.disabled = false;
-        submitButton.textContent = "Save decision";
+
+        if (version === duplicateLookupVersion) {
+            duplicateFeedback.textContent =
+                "Unable to check for duplicates. Reopen the review to try again.";
+        }
     }
-};
+}
 
-    // Show the review after filling in its contents.
-    reviewSection.hidden = false;
-});
-
-// Prevent the unfinished classification form from reloading the page.
-classificationForm.addEventListener("submit", function (event) {
-    event.preventDefault();
-});
-
-// Find the staff account table and forms.
+// Staff account table and forms.
 const usersList = document.getElementById("administrator-users-list");
 
 const createStaffForm = document.getElementById("create-staff-form");
@@ -492,20 +734,19 @@ const editStaffDepartment =
     document.getElementById("edit-staff-department");
 const editStaffFeedback =
     document.getElementById("edit-staff-feedback");
-
 const cancelStaffEdit = document.getElementById("cancel-staff-edit");
 
 let editingStaffId = null;
 let savingStaffAccount = false;
 
-// Add feedback above the table for account status changes.
+// Display account status feedback above the table.
 const staffAccountFeedback = document.createElement("p");
 staffAccountFeedback.setAttribute("role", "status");
 
 usersList.closest(".staff-accounts-table-wrap")
     .before(staffAccountFeedback);
 
-// Send account changes to the backend.
+// Send staff account changes to the backend.
 async function sendStaffChange(url, method, body) {
     const response = await fetch(url, {
         method,
@@ -515,41 +756,32 @@ async function sendStaffChange(url, method, body) {
         body: JSON.stringify(body)
     });
 
-    const result = await response.json().catch(function () {
-        return null;
-    });
-
-    if (!response.ok) {
-        throw new Error(
-            result?.detail ||
-            result?.message ||
-            (response.status === 400
-                ? "Check the name, email, and department."
-                : "Unable to save the staff account. Please try again.")
-        );
-    }
-
-    return result;
+    return readResponse(
+        response,
+        response.status === 400
+            ? "Check the name, email, and department."
+            : "Unable to save the staff account. Please try again."
+    );
 }
 
-// Refresh staff data without closing an open report review.
+// Refresh staff without closing an open report review.
 async function refreshStaffAccounts() {
     const response = await fetch("/api/administrator/staff", {
         cache: "no-store"
     });
 
-    if (!response.ok) {
-        throw new Error("Unable to refresh staff accounts.");
-    }
+    staffMembers = await readResponse(
+        response,
+        "Unable to refresh staff accounts."
+    );
 
-    staffMembers = await response.json();
     displayStaffAccounts();
 
     document.getElementById("review-department")
         .dispatchEvent(new Event("change"));
 }
 
-// Disable account actions while a save is running.
+// Disable account actions during a save.
 function setStaffSaving(saving) {
     savingStaffAccount = saving;
 
@@ -627,9 +859,7 @@ function displayStaffAccounts() {
                     { active: !staff.active }
                 );
 
-                staffAccountFeedback.textContent =
-                    `${result.message}.`;
-
+                staffAccountFeedback.textContent = `${result.message}.`;
                 await refreshStaffAccounts();
             } catch (error) {
                 console.error(error);
@@ -645,7 +875,7 @@ function displayStaffAccounts() {
     });
 }
 
-// Create the account in SQLite before updating the table.
+// Create a staff account in SQLite.
 createStaffForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
@@ -685,7 +915,6 @@ createStaffForm.addEventListener("submit", async function (event) {
             }
         );
 
-        // Clear the form after the backend confirms the account was saved.
         createStaffForm.reset();
         createStaffFeedback.textContent =
             `Staff account created for ${name}.`;
@@ -701,14 +930,13 @@ createStaffForm.addEventListener("submit", async function (event) {
     }
 });
 
-// Fill the editor with the selected account.
+// Open the editor for the selected staff account.
 function openStaffEditor(staff) {
     if (savingStaffAccount) {
         return;
     }
 
     editingStaffId = staff.id;
-
     editStaffName.value = staff.name;
     editStaffEmail.value = staff.email || "";
     editStaffDepartment.value = staff.department || "";
@@ -718,7 +946,7 @@ function openStaffEditor(staff) {
     editStaffName.focus();
 }
 
-// Close the editor without saving.
+// Close the staff editor without saving.
 cancelStaffEdit.addEventListener("click", function () {
     if (savingStaffAccount) {
         return;
@@ -729,7 +957,7 @@ cancelStaffEdit.addEventListener("click", function () {
     editStaffForm.hidden = true;
 });
 
-// Save edits to SQLite.
+// Save edits to the selected staff account.
 editStaffForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
@@ -765,7 +993,6 @@ editStaffForm.addEventListener("submit", async function (event) {
         );
 
         editStaffFeedback.textContent = `Changes saved for ${name}.`;
-
         await refreshStaffAccounts();
     } catch (error) {
         console.error(error);
@@ -777,7 +1004,7 @@ editStaffForm.addEventListener("submit", async function (event) {
     }
 });
 
-// Calculate report totals from the current request data.
+// Calculate analytics using all loaded reports.
 function displayAnalytics() {
     const unassigned = requests.filter(function (request) {
         return (
@@ -807,33 +1034,33 @@ function displayAnalytics() {
         closed;
 }
 
-// Load database reports before displaying queues and analytics.
+// Load database reports and staff before displaying the dashboard.
 async function loadAdministratorIssues() {
+    administratorPagination.hidden = true;
     queueEmpty.textContent = "Loading reports...";
     queueEmpty.hidden = false;
     issuesList.closest("table").hidden = true;
     reviewSection.hidden = true;
 
     try {
-        // Load reports and staff before enabling the review interface.
-const [reportsResponse, staffResponse] = await Promise.all([
-    fetch("/api/administrator/issues", { cache: "no-store" }),
-    fetch("/api/administrator/staff", { cache: "no-store" })
-]);
+        const [reportsResponse, staffResponse] = await Promise.all([
+            fetch("/api/administrator/issues", {
+                cache: "no-store"
+            }),
+            fetch("/api/administrator/staff", {
+                cache: "no-store"
+            })
+        ]);
 
-if (!reportsResponse.ok || !staffResponse.ok) {
-    throw new Error("Could not load administrator data.");
-}
+        const [reports, staff] = await Promise.all([
+            readResponse(reportsResponse, "Could not load reports."),
+            readResponse(staffResponse, "Could not load staff accounts.")
+        ]);
 
-const [reports, staff] = await Promise.all([
-    reportsResponse.json(),
-    staffResponse.json()
-]);
+        requests = reports;
+        staffMembers = staff;
 
-requests = reports;
-staffMembers = staff;
-
-displayStaffAccounts();
+        displayStaffAccounts();
 
         queueEmpty.textContent = "No reports in this queue.";
         displayAdministratorIssues();
@@ -842,188 +1069,12 @@ displayStaffAccounts();
 
         queueEmpty.textContent =
             "Unable to load reports. Please try refreshing.";
-        queueEmpty.hidden = false;
 
+        queueEmpty.hidden = false;
         newQueueCount.textContent = "—";
         resolvedQueueCount.textContent = "—";
     }
 }
 
+// Load the administrator dashboard when the page opens.
 loadAdministratorIssues();
-
-// Track the latest duplicate lookup when switching between reports.
-let duplicateLookupVersion = 0;
-
-// Find possible duplicates and display each candidate with its own controls.
-async function loadDuplicateCandidates(requestId) {
-    const version = ++duplicateLookupVersion;
-    const section = document.getElementById("review-duplicate");
-
-    section.replaceChildren();
-    section.hidden = false;
-
-    const heading = document.createElement("h3");
-    heading.id = "duplicate-heading";
-    heading.textContent = "Possible duplicates";
-
-    const feedback = document.createElement("p");
-    feedback.setAttribute("role", "status");
-    feedback.textContent = "Checking for possible duplicates...";
-
-    section.append(heading, feedback);
-
-    try {
-        const response = await fetch(
-            `/api/administrator/issues/${encodeURIComponent(requestId)}/duplicates`,
-            { method: "POST" }
-        );
-
-        if (!response.ok) {
-            throw new Error("Unable to check for duplicates.");
-        }
-
-        const candidates = await response.json();
-
-        // Ignore an older response after another report has been selected.
-        if (version !== duplicateLookupVersion) {
-            return;
-        }
-
-        feedback.textContent = candidates.length === 0
-            ? "No possible duplicates found."
-            : "Compare the reports before confirming a link.";
-
-        candidates.forEach(function (candidate) {
-            const card = document.createElement("article");
-            card.className = "duplicate-candidate";
-
-            const title = document.createElement("h4");
-            title.textContent =
-                `LF-${candidate.requestId} · ${candidate.description}`;
-
-            const location = document.createElement("p");
-            location.textContent = [
-                candidate.campus,
-                candidate.building,
-                candidate.specific_location
-            ].filter(Boolean).join(" · ");
-
-            // Show comparison details here, within the administrator page.
-            const details = document.createElement("details");
-            const summary = document.createElement("summary");
-            summary.textContent = "Compare report details";
-
-            const classification = document.createElement("p");
-            classification.textContent =
-                `Category: ${candidate.category} · Status: ${candidate.status}`;
-
-            const comments = document.createElement("p");
-            comments.textContent =
-                candidate.additionalComments?.trim() ||
-                "No additional comments provided.";
-
-            details.append(summary, classification, comments);
-
-            const actions = document.createElement("div");
-            const confirmButton = document.createElement("button");
-            const dismissButton = document.createElement("button");
-
-            confirmButton.type = "button";
-            confirmButton.textContent = "Confirm and link";
-
-            dismissButton.type = "button";
-            dismissButton.textContent = "Not a duplicate";
-
-            const result = document.createElement("p");
-            result.setAttribute("role", "status");
-
-            actions.append(confirmButton, " ", dismissButton);
-            card.append(title, location, details, actions, result);
-            section.appendChild(card);
-
-            let saving = false;
-
-            // Restore the decision saved in SQLite.
-            function displayDecision() {
-                confirmButton.disabled =
-                    saving || candidate.decision === "Confirmed";
-
-                dismissButton.disabled =
-                    saving || candidate.decision === "Dismissed";
-
-                if (candidate.decision === "Confirmed") {
-                    result.textContent =
-                        "Reports linked. Both reports will continue.";
-                } else if (candidate.decision === "Dismissed") {
-                    result.textContent = "Marked as not a duplicate.";
-                } else {
-                    result.textContent = "Awaiting administrator review.";
-                }
-            }
-
-            async function saveDecision(decision) {
-                if (saving) {
-                    return;
-                }
-
-                saving = true;
-                displayDecision();
-                result.textContent = "Saving decision...";
-
-                try {
-                    const response = await fetch(
-                        `/api/administrator/issues/${encodeURIComponent(requestId)}` +
-                        `/duplicates/${encodeURIComponent(candidate.candidateId)}`,
-                        {
-                            method: "PATCH",
-                            headers: {
-                                "Content-Type": "application/json"
-                            },
-                            body: JSON.stringify({ decision })
-                        }
-                    );
-
-                    const body = await response.json().catch(function () {
-                        return null;
-                    });
-
-                    if (!response.ok) {
-                        throw new Error(
-                            body?.detail ||
-                            body?.message ||
-                            "Unable to save the duplicate decision."
-                        );
-                    }
-
-                    candidate.decision = body.decision;
-                    saving = false;
-                    displayDecision();
-                } catch (error) {
-                    console.error(error);
-
-                    saving = false;
-                    displayDecision();
-                    result.textContent =
-                        "Unable to save the decision. Please try again.";
-                }
-            }
-
-            confirmButton.addEventListener("click", function () {
-                saveDecision("Confirmed");
-            });
-
-            dismissButton.addEventListener("click", function () {
-                saveDecision("Dismissed");
-            });
-
-            displayDecision();
-        });
-    } catch (error) {
-        console.error(error);
-
-        if (version === duplicateLookupVersion) {
-            feedback.textContent =
-                "Unable to check for duplicates. Reopen the review to try again.";
-        }
-    }
-}
