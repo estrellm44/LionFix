@@ -208,73 +208,8 @@ issuesList.addEventListener("click", function (event) {
             "AI suggestions selected. You can still change the final choices.";
     };
 
-    // Find the suggested duplicate, excluding the selected report itself.
-    const duplicate = requests.find(function (request) {
-        return String(request.id) === String(selectedRequest.duplicateCandidateId) &&
-            String(request.id) !== String(selectedRequest.id);
-    });
-
-    const duplicateSection = document.getElementById("review-duplicate");
-    const duplicateLink = document.getElementById("duplicate-report-link");
-    const duplicateLocation = document.getElementById("duplicate-location");
-    const confirmDuplicate = document.getElementById("confirm-duplicate");
-    const dismissDuplicate = document.getElementById("dismiss-duplicate");
-    const duplicateFeedback = document.getElementById("duplicate-feedback");
-
-    duplicateSection.hidden = !duplicate;
-
-    if (duplicate) {
-        duplicateLink.textContent =
-            `LF-${duplicate.id} · ${duplicate.description}`;
-
-        duplicateLink.href =
-            `request-details.html?id=${encodeURIComponent(duplicate.id)}`;
-
-        duplicateLocation.textContent = [
-            duplicate.campus,
-            duplicate.building,
-            duplicate.specific_location
-        ].filter(Boolean).join(" · ");
-
-        // Show the current decision whenever this report is opened.
-        function displayDuplicateDecision() {
-            const confirmed =
-                String(selectedRequest.linkedDuplicateId) === String(duplicate.id);
-
-            const dismissed =
-                selectedRequest.duplicateDismissed === true;
-
-            confirmDuplicate.disabled = confirmed;
-            dismissDuplicate.disabled = dismissed;
-
-            if (confirmed) {
-                duplicateFeedback.textContent =
-                    `Linked to LF-${duplicate.id}. Both reports will continue.`;
-            } else if (dismissed) {
-                duplicateFeedback.textContent =
-                    "Marked as not a duplicate.";
-            } else {
-                duplicateFeedback.textContent =
-                    "Compare the reports before confirming a link.";
-            }
-        }
-
-        // Record the relationship without closing either report.
-        confirmDuplicate.onclick = function () {
-            selectedRequest.linkedDuplicateId = duplicate.id;
-            selectedRequest.duplicateDismissed = false;
-            displayDuplicateDecision();
-        };
-
-        // Dismiss the suggestion without changing either report's status.
-        dismissDuplicate.onclick = function () {
-            delete selectedRequest.linkedDuplicateId;
-            selectedRequest.duplicateDismissed = true;
-            displayDuplicateDecision();
-        };
-
-        displayDuplicateDecision();
-    }
+    // Load possible duplicates and previous decisions from the database.
+    loadDuplicateCandidates(selectedRequest.id);
 
     // Find the assignment controls.
     const departmentSelect = document.getElementById("review-department");
@@ -818,3 +753,180 @@ displayStaffAccounts();
 }
 
 loadAdministratorIssues();
+
+// Track the latest duplicate lookup when switching between reports.
+let duplicateLookupVersion = 0;
+
+// Find possible duplicates and display each candidate with its own controls.
+async function loadDuplicateCandidates(requestId) {
+    const version = ++duplicateLookupVersion;
+    const section = document.getElementById("review-duplicate");
+
+    section.replaceChildren();
+    section.hidden = false;
+
+    const heading = document.createElement("h3");
+    heading.id = "duplicate-heading";
+    heading.textContent = "Possible duplicates";
+
+    const feedback = document.createElement("p");
+    feedback.setAttribute("role", "status");
+    feedback.textContent = "Checking for possible duplicates...";
+
+    section.append(heading, feedback);
+
+    try {
+        const response = await fetch(
+            `/api/administrator/issues/${encodeURIComponent(requestId)}/duplicates`,
+            { method: "POST" }
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to check for duplicates.");
+        }
+
+        const candidates = await response.json();
+
+        // Ignore an older response after another report has been selected.
+        if (version !== duplicateLookupVersion) {
+            return;
+        }
+
+        feedback.textContent = candidates.length === 0
+            ? "No possible duplicates found."
+            : "Compare the reports before confirming a link.";
+
+        candidates.forEach(function (candidate) {
+            const card = document.createElement("article");
+            card.className = "duplicate-candidate";
+
+            const title = document.createElement("h4");
+            title.textContent =
+                `LF-${candidate.requestId} · ${candidate.description}`;
+
+            const location = document.createElement("p");
+            location.textContent = [
+                candidate.campus,
+                candidate.building,
+                candidate.specific_location
+            ].filter(Boolean).join(" · ");
+
+            // Show comparison details here, within the administrator page.
+            const details = document.createElement("details");
+            const summary = document.createElement("summary");
+            summary.textContent = "Compare report details";
+
+            const classification = document.createElement("p");
+            classification.textContent =
+                `Category: ${candidate.category} · Status: ${candidate.status}`;
+
+            const comments = document.createElement("p");
+            comments.textContent =
+                candidate.additionalComments?.trim() ||
+                "No additional comments provided.";
+
+            details.append(summary, classification, comments);
+
+            const actions = document.createElement("div");
+            const confirmButton = document.createElement("button");
+            const dismissButton = document.createElement("button");
+
+            confirmButton.type = "button";
+            confirmButton.textContent = "Confirm and link";
+
+            dismissButton.type = "button";
+            dismissButton.textContent = "Not a duplicate";
+
+            const result = document.createElement("p");
+            result.setAttribute("role", "status");
+
+            actions.append(confirmButton, " ", dismissButton);
+            card.append(title, location, details, actions, result);
+            section.appendChild(card);
+
+            let saving = false;
+
+            // Restore the decision saved in SQLite.
+            function displayDecision() {
+                confirmButton.disabled =
+                    saving || candidate.decision === "Confirmed";
+
+                dismissButton.disabled =
+                    saving || candidate.decision === "Dismissed";
+
+                if (candidate.decision === "Confirmed") {
+                    result.textContent =
+                        "Reports linked. Both reports will continue.";
+                } else if (candidate.decision === "Dismissed") {
+                    result.textContent = "Marked as not a duplicate.";
+                } else {
+                    result.textContent = "Awaiting administrator review.";
+                }
+            }
+
+            async function saveDecision(decision) {
+                if (saving) {
+                    return;
+                }
+
+                saving = true;
+                displayDecision();
+                result.textContent = "Saving decision...";
+
+                try {
+                    const response = await fetch(
+                        `/api/administrator/issues/${encodeURIComponent(requestId)}` +
+                        `/duplicates/${encodeURIComponent(candidate.candidateId)}`,
+                        {
+                            method: "PATCH",
+                            headers: {
+                                "Content-Type": "application/json"
+                            },
+                            body: JSON.stringify({ decision })
+                        }
+                    );
+
+                    const body = await response.json().catch(function () {
+                        return null;
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(
+                            body?.detail ||
+                            body?.message ||
+                            "Unable to save the duplicate decision."
+                        );
+                    }
+
+                    candidate.decision = body.decision;
+                    saving = false;
+                    displayDecision();
+                } catch (error) {
+                    console.error(error);
+
+                    saving = false;
+                    displayDecision();
+                    result.textContent =
+                        "Unable to save the decision. Please try again.";
+                }
+            }
+
+            confirmButton.addEventListener("click", function () {
+                saveDecision("Confirmed");
+            });
+
+            dismissButton.addEventListener("click", function () {
+                saveDecision("Dismissed");
+            });
+
+            displayDecision();
+        });
+    } catch (error) {
+        console.error(error);
+
+        if (version === duplicateLookupVersion) {
+            feedback.textContent =
+                "Unable to check for duplicates. Reopen the review to try again.";
+        }
+    }
+}

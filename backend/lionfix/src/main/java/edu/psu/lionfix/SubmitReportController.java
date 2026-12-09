@@ -9,7 +9,9 @@ import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -24,20 +26,27 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import notification.Notification;
+import notification.NotificationMessages;
+import triage.IClassifier;
+import triage.Issue;
+import triage.Recommendation;
+import triage.RuleBasedClassifier;
 import validation.NewReport;
 import validation.Photo;
 import validation.ReportValidator;
 import validation.ValidationResult;
+import workflow.IssueStatus;
 
-import notification.Notification;
-import notification.NotificationMessages;
-
-// Validate and save new reports submitted by the temporary current student.
+// Validate and save reports submitted by the temporary current student.
 @RestController
 public class SubmitReportController {
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
+
+    // Keep the classifier replaceable through its interface.
+    private final IClassifier classifier = new RuleBasedClassifier();
 
     // Resolve this path when running from backend/lionfix/.
     private final Path uploadDirectory =
@@ -51,6 +60,7 @@ public class SubmitReportController {
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
+    // Receive the report fields and optional photo.
     @PostMapping(
             value = "/api/student/issues",
             consumes = MediaType.MULTIPART_FORM_DATA_VALUE
@@ -104,7 +114,7 @@ public class SubmitReportController {
                         )
                 );
 
-        // The frontend will send the observed time as an ISO timestamp.
+        // Read the ISO timestamp sent by the frontend.
         Instant observedAt;
 
         try {
@@ -130,7 +140,7 @@ public class SubmitReportController {
                 photo
         );
 
-        // Load active categories instead of hardcoding them in the validator.
+        // Validate using the active categories stored in the database.
         List<String> categories = jdbc.queryForList(
                 "SELECT name FROM categories WHERE active = 1",
                 String.class
@@ -138,7 +148,7 @@ public class SubmitReportController {
 
         ReportValidator validator = new ReportValidator(
                 new HashSet<>(categories),
-                java.util.Set.of("Main Campus"),
+                Set.of("Main Campus"),
                 Clock.systemUTC()
         );
 
@@ -175,7 +185,7 @@ public class SubmitReportController {
                     AND active = 1
                 """, Long.class, report.category());
 
-        // Use a generated filename rather than the student's filename.
+        // Generate a filename for the optional photo.
         String storageKey = upload == null
                 ? null
                 : UUID.randomUUID()
@@ -193,11 +203,15 @@ public class SubmitReportController {
                 Files.write(photoPath, photoBytes);
             }
 
-            // Save the location, report, and attachment metadata together.
+            // Save all database changes in one transaction.
             Long reportId = transaction.execute(transactionStatus -> {
+
+                // Reuse an existing matching location when available.
                 jdbc.update("""
                         INSERT INTO locations (
-                            campus, building, specific_location
+                            campus,
+                            building,
+                            specific_location
                         )
                         VALUES (?, ?, ?)
                         ON CONFLICT (
@@ -222,6 +236,7 @@ public class SubmitReportController {
                         report.specificLocation()
                 );
 
+                // Preserve the student's original category.
                 Long newReportId = jdbc.queryForObject("""
                         INSERT INTO issue_reports (
                             student_id,
@@ -243,6 +258,7 @@ public class SubmitReportController {
                         categoryId
                 );
 
+                // Store metadata for the optional photo.
                 if (upload != null) {
                     jdbc.update("""
                             INSERT INTO attachments (
@@ -257,30 +273,33 @@ public class SubmitReportController {
                             newReportId,
                             upload.getOriginalFilename(),
                             storageKey,
-                            upload.getContentType().toLowerCase(
-                                    java.util.Locale.ROOT
-                            ),
+                            upload.getContentType().toLowerCase(Locale.ROOT),
                             upload.getSize()
                     );
                 }
 
-                // Build the submission notification using the existing notification code.
-Notification notification =
-NotificationMessages.reportSubmitted(studentId, newReportId);
+                // Build and save the student's submission notification.
+                Notification notification =
+                        NotificationMessages.reportSubmitted(
+                                studentId,
+                                newReportId
+                        );
 
-// Save the notification together with the report.
-jdbc.update("""
-INSERT INTO notifications (
-    recipient_id,
-    issue_report_id,
-    body
-)
-VALUES (?, ?, ?)
-""",
-notification.recipientId(),
-notification.issueReportId(),
-notification.body()
-);
+                jdbc.update("""
+                        INSERT INTO notifications (
+                            recipient_id,
+                            issue_report_id,
+                            body
+                        )
+                        VALUES (?, ?, ?)
+                        """,
+                        notification.recipientId(),
+                        notification.issueReportId(),
+                        notification.body()
+                );
+
+                // Store an advisory recommendation for administrator review.
+                saveRecommendation(newReportId, report);
 
                 return newReportId;
             });
@@ -303,5 +322,75 @@ notification.body()
 
             throw exception;
         }
+    }
+
+    // Save an advisory recommendation without changing the report itself.
+    private void saveRecommendation(long reportId, NewReport report) {
+        Recommendation recommendation;
+
+        try {
+            recommendation = classifier.classify(new Issue(
+                    reportId,
+                    report.description(),
+                    report.comments(),
+                    report.building(),
+                    report.category(),
+                    IssueStatus.SUBMITTED,
+                    Instant.now()
+            ));
+        } catch (RuntimeException exception) {
+            // A classifier failure must not stop report submission.
+            System.getLogger(SubmitReportController.class.getName()).log(
+                    System.Logger.Level.WARNING,
+                    "Classification failed for report " + reportId,
+                    exception
+            );
+
+            return;
+        }
+
+        // Leave unclear reports for manual administrator classification.
+        // The table requires a category and priority for saved suggestions.
+        if (recommendation.needsReview()) {
+            return;
+        }
+
+        List<Long> categoryIds = jdbc.queryForList("""
+                SELECT id
+                FROM categories
+                WHERE name = ? COLLATE NOCASE
+                    AND active = 1
+                """, Long.class, recommendation.category());
+
+        if (categoryIds.isEmpty()) {
+            return;
+        }
+
+        List<Long> departmentIds = jdbc.queryForList("""
+                SELECT id
+                FROM departments
+                WHERE name = ? COLLATE NOCASE
+                """, Long.class, recommendation.department());
+
+        Long departmentId = departmentIds.isEmpty()
+                ? null
+                : departmentIds.get(0);
+
+        jdbc.update("""
+                INSERT INTO ai_recommendations (
+                    issue_report_id,
+                    suggested_category_id,
+                    suggested_priority,
+                    suggested_department_id,
+                    explanation
+                )
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                reportId,
+                categoryIds.get(0),
+                recommendation.priority(),
+                departmentId,
+                recommendation.explanation()
+        );
     }
 }
