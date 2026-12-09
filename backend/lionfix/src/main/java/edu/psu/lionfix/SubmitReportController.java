@@ -244,9 +244,15 @@ public class SubmitReportController {
                             description,
                             additional_comments,
                             observed_at,
-                            student_category_id
+                            student_category_id,
+                            created_at,
+                            updated_at
                         )
-                        VALUES (?, ?, ?, ?, ?, ?)
+                        VALUES (
+                            ?, ?, ?, ?, ?, ?,
+                            strftime('%Y-%m-%d %H:%M', 'now'),
+                            strftime('%Y-%m-%d %H:%M', 'now')
+                        )
                         RETURNING id
                         """,
                         Long.class,
@@ -254,7 +260,10 @@ public class SubmitReportController {
                         locationId,
                         report.description(),
                         report.comments(),
-                        report.timeObserved().toString(),
+                        java.time.format.DateTimeFormatter
+                        .ofPattern("yyyy-MM-dd HH:mm")
+                        .withZone(java.time.ZoneOffset.UTC)
+                        .format(report.timeObserved()),
                         categoryId
                 );
 

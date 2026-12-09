@@ -1,6 +1,32 @@
-// Display the selected request's details, status progress, and messages.
-// Keep each staff question and its replies together in a dropdown.
+// Convert a database UTC timestamp to the browser's local date and time.
+function formatLocalDateTime(value) {
+    if (!value) {
+        return "Not recorded";
+    }
 
+    let timestamp = String(value).trim().replace(" ", "T");
+
+    // SQLite timestamps do not include a timezone, but ours are stored in UTC.
+    if (!/(Z|[+-]\d{2}:\d{2})$/i.test(timestamp)) {
+        timestamp += "Z";
+    }
+
+    const date = new Date(timestamp);
+
+    if (Number.isNaN(date.getTime())) {
+        return "Not recorded";
+    }
+
+    return date.toLocaleString("en-US", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+    });
+}
+
+// Display the selected request's details, status progress, and messages.
 const requestId = new URLSearchParams(window.location.search).get("id");
 
 // Fill the page with the selected request.
@@ -22,9 +48,9 @@ function displayRequestDetails(request) {
         document.getElementById("detail-category").textContent =
             request.category || "Not assigned yet";
         document.getElementById("detail-observed").textContent =
-            request.observedTime || "Not recorded";
+            formatLocalDateTime(request.observedTime);
         document.getElementById("detail-last-update").textContent =
-            request.updatedTime || request.createdTime || "Not recorded";
+            formatLocalDateTime(request.updatedTime || request.createdTime);
         document.getElementById("detail-comments").textContent =
             request.additionalComments?.trim() ||
             "No additional comments provided.";
@@ -126,7 +152,7 @@ function displayRequestDetails(request) {
 
             const heading = document.createElement("strong");
             heading.textContent =
-                `${message.author} · ${new Date(message.postedAt).toLocaleString()}`;
+                `${message.author} · ${formatLocalDateTime(message.postedAt)}`;
 
             // General updates appear on their own.
             if (message.type !== "inquiry") {
@@ -157,7 +183,7 @@ function displayRequestDetails(request) {
                 entry.className = "message message-reply";
 
                 const byline = document.createElement("strong");
-                byline.textContent = `${reply.author} · ${reply.postedAt}`;
+                byline.textContent = `${reply.author} · ${formatLocalDateTime(reply.postedAt)}`;
 
                 const body = document.createElement("p");
                 body.textContent = reply.text;

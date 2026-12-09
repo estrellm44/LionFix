@@ -77,9 +77,9 @@ CREATE TABLE IF NOT EXISTS issue_reports (
     additional_comments TEXT,
 
     observed_at TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M', 'now')),
+    
     -- Preserve the student's choice separately from the final decision.
     student_category_id INTEGER NOT NULL,
     final_category_id INTEGER,

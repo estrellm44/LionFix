@@ -240,7 +240,7 @@ public Map<String, String> replyToInquiry(
 
     jdbc.update("""
             UPDATE issue_reports
-            SET updated_at = CURRENT_TIMESTAMP
+            SET updated_at = strftime('%Y-%m-%d %H:%M', 'now')
             WHERE id = ?
             """, id);
 

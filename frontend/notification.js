@@ -60,7 +60,12 @@ function setNotificationsOpen(isOpen) {
 function displayNotifications() {
     notificationsList.replaceChildren();
 
-    notifications.forEach(function (notification) {
+    // Display only notifications that have not been read.
+    const unreadNotifications = notifications.filter(function (notification) {
+        return !notification.readAt;
+    });
+
+    unreadNotifications.forEach(function (notification) {
         const item = document.createElement("li");
         const link = document.createElement("a");
 
@@ -110,8 +115,9 @@ function displayNotifications() {
                 }
 
                 notification.readAt = new Date().toISOString();
-                link.dataset.unread = "false";
-                updateUnreadIndicator();
+
+                // Remove the read notification and refresh the unread dot.
+                displayNotifications();
 
                 window.location.href = link.href;
             } catch (error) {
@@ -129,9 +135,9 @@ function displayNotifications() {
         notificationsList.appendChild(item);
     });
 
-    notificationsEmpty.textContent = "No notifications.";
-    notificationsEmpty.hidden = notifications.length > 0;
-    notificationsList.hidden = notifications.length === 0;
+    notificationsEmpty.textContent = "No unread notifications.";
+    notificationsEmpty.hidden = unreadNotifications.length > 0;
+    notificationsList.hidden = unreadNotifications.length === 0;
 
     updateUnreadIndicator();
 }

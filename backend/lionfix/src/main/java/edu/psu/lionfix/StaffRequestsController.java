@@ -291,7 +291,7 @@ public Map<String, String> updateStaffStatus(
                     WHEN ? = 'Resolved' THEN ?
                     ELSE resolution_note
                 END,
-                updated_at = CURRENT_TIMESTAMP
+                updated_at = strftime('%Y-%m-%d %H:%M', 'now')
             WHERE id = ?
                 AND status = ?
             """,
@@ -427,7 +427,7 @@ public Map<String, String> postStaffMessage(
 
     jdbc.update("""
             UPDATE issue_reports
-            SET updated_at = CURRENT_TIMESTAMP
+            SET updated_at = strftime('%Y-%m-%d %H:%M', 'now')
             WHERE id = ?
             """, id);
 
