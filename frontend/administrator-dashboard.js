@@ -480,10 +480,95 @@ classificationForm.addEventListener("submit", function (event) {
     event.preventDefault();
 });
 
-// Display the sample staff accounts.
+// Find the staff account table and forms.
 const usersList = document.getElementById("administrator-users-list");
 
-// Display staff accounts and allow administrators to change account status.
+const createStaffForm = document.getElementById("create-staff-form");
+const createStaffFeedback =
+    document.getElementById("create-staff-feedback");
+
+const editStaffForm = document.getElementById("edit-staff-form");
+const editStaffName = document.getElementById("edit-staff-name");
+const editStaffEmail = document.getElementById("edit-staff-email");
+const editStaffDepartment =
+    document.getElementById("edit-staff-department");
+const editStaffFeedback =
+    document.getElementById("edit-staff-feedback");
+
+const cancelStaffEdit = document.getElementById("cancel-staff-edit");
+
+let editingStaffId = null;
+let savingStaffAccount = false;
+
+// Add feedback above the table for account status changes.
+const staffAccountFeedback = document.createElement("p");
+staffAccountFeedback.setAttribute("role", "status");
+
+usersList.closest(".staff-accounts-table-wrap")
+    .before(staffAccountFeedback);
+
+// Send account changes to the backend.
+async function sendStaffChange(url, method, body) {
+    const response = await fetch(url, {
+        method,
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(body)
+    });
+
+    const result = await response.json().catch(function () {
+        return null;
+    });
+
+    if (!response.ok) {
+        throw new Error(
+            result?.detail ||
+            result?.message ||
+            (response.status === 400
+                ? "Check the name, email, and department."
+                : "Unable to save the staff account. Please try again.")
+        );
+    }
+
+    return result;
+}
+
+// Refresh staff data without closing an open report review.
+async function refreshStaffAccounts() {
+    const response = await fetch("/api/administrator/staff", {
+        cache: "no-store"
+    });
+
+    if (!response.ok) {
+        throw new Error("Unable to refresh staff accounts.");
+    }
+
+    staffMembers = await response.json();
+    displayStaffAccounts();
+
+    document.getElementById("review-department")
+        .dispatchEvent(new Event("change"));
+}
+
+// Disable account actions while a save is running.
+function setStaffSaving(saving) {
+    savingStaffAccount = saving;
+
+    createStaffForm.querySelector('button[type="submit"]').disabled =
+        saving;
+
+    editStaffForm.querySelector('button[type="submit"]').disabled =
+        saving;
+
+    cancelStaffEdit.disabled = saving;
+
+    usersList.querySelectorAll("button").forEach(function (button) {
+        button.disabled = saving;
+    });
+}
+
+// Display staff accounts loaded from SQLite.
 function displayStaffAccounts() {
     usersList.replaceChildren();
 
@@ -504,56 +589,76 @@ function displayStaffAccounts() {
         row.insertCell().textContent =
             staff.active ? "Active" : "Inactive";
 
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.textContent = "Edit";
+        editButton.disabled = savingStaffAccount;
+
+        editButton.setAttribute(
+            "aria-label",
+            `Edit account for ${staff.name}`
+        );
+
+        editButton.addEventListener("click", function () {
+            openStaffEditor(staff);
+        });
+
         const toggleButton = document.createElement("button");
         toggleButton.type = "button";
         toggleButton.textContent =
             staff.active ? "Deactivate" : "Activate";
+        toggleButton.disabled = savingStaffAccount;
 
         toggleButton.setAttribute(
             "aria-label",
             `${toggleButton.textContent} account for ${staff.name}`
         );
 
-        toggleButton.addEventListener("click", function () {
-            // Reverse the account's active state.
-            staff.active = !staff.active;
-            displayStaffAccounts();
+        toggleButton.addEventListener("click", async function () {
+            if (savingStaffAccount) {
+                return;
+            }
 
-            // Refresh assignment choices if a report is open.
-            const departmentSelect =
-                document.getElementById("review-department");
+            setStaffSaving(true);
+            staffAccountFeedback.textContent = "Saving account status...";
 
-            departmentSelect.dispatchEvent(new Event("change"));
+            try {
+                const result = await sendStaffChange(
+                    `/api/administrator/staff/${encodeURIComponent(staff.id)}/active`,
+                    "PATCH",
+                    { active: !staff.active }
+                );
+
+                staffAccountFeedback.textContent =
+                    `${result.message}.`;
+
+                await refreshStaffAccounts();
+            } catch (error) {
+                console.error(error);
+
+                staffAccountFeedback.textContent =
+                    `${error.message} Refresh to check the current account status.`;
+            } finally {
+                setStaffSaving(false);
+            }
         });
 
-        // Keep both account actions in the same table cell.
-        const actionCell = row.insertCell();
-
-        const editButton = document.createElement("button");
-        editButton.type = "button";
-        editButton.textContent = "Edit";
-        editButton.setAttribute("aria-label", `Edit account for ${staff.name}`);
-
-        editButton.addEventListener("click", function () {
-            openStaffEditor(staff);
-        });
-
-        actionCell.append(editButton, " ", toggleButton);
+        row.insertCell().append(editButton, " ", toggleButton);
     });
 }
 
-displayStaffAccounts();
-
-// Add a sample staff account without reloading the page.
-const createStaffForm = document.getElementById("create-staff-form");
-const createStaffFeedback = document.getElementById("create-staff-feedback");
-
-createStaffForm.addEventListener("submit", function (event) {
+// Create the account in SQLite before updating the table.
+createStaffForm.addEventListener("submit", async function (event) {
     event.preventDefault();
+
+    if (savingStaffAccount) {
+        return;
+    }
 
     const nameInput = document.getElementById("new-staff-name");
     const emailInput = document.getElementById("new-staff-email");
-    const departmentInput = document.getElementById("new-staff-department");
+    const departmentInput =
+        document.getElementById("new-staff-department");
 
     const name = nameInput.value.trim();
     const email = emailInput.value.trim().toLowerCase();
@@ -564,55 +669,46 @@ createStaffForm.addEventListener("submit", function (event) {
         return;
     }
 
-    // Prevent two sample accounts from using the same email.
-    const emailExists = staffMembers.some(function (staff) {
-        return staff.email?.trim().toLowerCase() === email;
-    });
-
-    if (emailExists) {
-        createStaffFeedback.textContent =
-            "An account with this email already exists.";
-        emailInput.focus();
+    if (!createStaffForm.reportValidity()) {
         return;
     }
 
-    // Choose an ID above the highest existing staff ID.
-    const nextId = staffMembers.reduce(function (highestId, staff) {
-        return Math.max(highestId, Number(staff.id));
-    }, 0) + 1;
+    setStaffSaving(true);
+    createStaffFeedback.textContent = "Creating staff account...";
 
-    staffMembers.push({
-        id: nextId,
-        name,
-        email,
-        department: departmentInput.value,
-        available: true,
-        active: true
-    });
+    try {
+        await sendStaffChange(
+            "/api/administrator/staff",
+            "POST",
+            {
+                name,
+                email,
+                department: departmentInput.value
+            }
+        );
 
-    displayStaffAccounts();
+        // Clear the form after the backend confirms the account was saved.
+        createStaffForm.reset();
+        createStaffFeedback.textContent =
+            `Staff account created for ${name}.`;
 
-    // Refresh the assignment dropdown if a report is open.
-    document.getElementById("review-department")
-        .dispatchEvent(new Event("change"));
+        await refreshStaffAccounts();
+    } catch (error) {
+        console.error(error);
 
-    createStaffForm.reset();
-    createStaffFeedback.textContent = `Staff account added for ${name}.`;
+        createStaffFeedback.textContent =
+            `${error.message} Refresh the account list before retrying.`;
+    } finally {
+        setStaffSaving(false);
+    }
 });
 
-// Track the staff account currently being edited.
-let editingStaffId = null;
-
-const editStaffForm = document.getElementById("edit-staff-form");
-const editStaffName = document.getElementById("edit-staff-name");
-const editStaffEmail = document.getElementById("edit-staff-email");
-const editStaffDepartment =
-    document.getElementById("edit-staff-department");
-const editStaffFeedback =
-    document.getElementById("edit-staff-feedback");
-
-// Fill the editor with the selected account's information.
+// Fill the editor with the selected account.
 function openStaffEditor(staff) {
+    if (savingStaffAccount) {
+        return;
+    }
+
     editingStaffId = staff.id;
 
     editStaffName.value = staff.name;
@@ -624,24 +720,22 @@ function openStaffEditor(staff) {
     editStaffName.focus();
 }
 
-// Close the editor without changing the account.
-document.getElementById("cancel-staff-edit")
-    .addEventListener("click", function () {
-        editingStaffId = null;
-        editStaffForm.reset();
-        editStaffForm.hidden = true;
-    });
+// Close the editor without saving.
+cancelStaffEdit.addEventListener("click", function () {
+    if (savingStaffAccount) {
+        return;
+    }
 
-// Validate and save changes to the selected account.
-editStaffForm.addEventListener("submit", function (event) {
+    editingStaffId = null;
+    editStaffForm.reset();
+    editStaffForm.hidden = true;
+});
+
+// Save edits to SQLite.
+editStaffForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
-    const staff = staffMembers.find(function (member) {
-        return member.id === editingStaffId;
-    });
-
-    if (!staff) {
-        editStaffFeedback.textContent = "Staff account not found.";
+    if (savingStaffAccount || editingStaffId == null) {
         return;
     }
 
@@ -654,30 +748,35 @@ editStaffForm.addEventListener("submit", function (event) {
         return;
     }
 
-    // Exclude this account when checking for an existing email.
-    const emailExists = staffMembers.some(function (member) {
-        return member.id !== editingStaffId &&
-            member.email?.trim().toLowerCase() === email;
-    });
-
-    if (emailExists) {
-        editStaffFeedback.textContent =
-            "Another account already uses this email.";
-        editStaffEmail.focus();
+    if (!editStaffForm.reportValidity()) {
         return;
     }
 
-    staff.name = name;
-    staff.email = email;
-    staff.department = editStaffDepartment.value;
+    setStaffSaving(true);
+    editStaffFeedback.textContent = "Saving changes...";
 
-    displayStaffAccounts();
+    try {
+        await sendStaffChange(
+            `/api/administrator/staff/${encodeURIComponent(editingStaffId)}`,
+            "PUT",
+            {
+                name,
+                email,
+                department: editStaffDepartment.value
+            }
+        );
 
-    // Refresh the staff choices for the report currently open.
-    document.getElementById("review-department")
-        .dispatchEvent(new Event("change"));
+        editStaffFeedback.textContent = `Changes saved for ${name}.`;
 
-    editStaffFeedback.textContent = `Changes saved for ${name}.`;
+        await refreshStaffAccounts();
+    } catch (error) {
+        console.error(error);
+
+        editStaffFeedback.textContent =
+            `${error.message} Refresh to check the saved account details.`;
+    } finally {
+        setStaffSaving(false);
+    }
 });
 
 // Calculate report totals from the current request data.
