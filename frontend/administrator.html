@@ -10,6 +10,7 @@
     <script src="header.js" defer></script>
     <script src="notification.js" defer></script>
     <script src="administrator-dashboard.js" defer></script>
+    <script src="students.js" defer></script>
 </head>
 
 <body>
@@ -409,6 +410,100 @@
                     </thead>
 
                     <tbody id="administrator-users-list"></tbody>
+                </table>
+            </div>
+        </details>
+
+        <!-- Display student accounts available to administrators. -->
+        <details class="issue-details-card student-accounts-dropdown">
+            <summary>Manage student accounts</summary>
+
+            <p>Review student accounts and update their account status.</p>
+
+            <!-- Collect information for a new student account. -->
+            <form id="create-student-form">
+                <h3>Create student account</h3>
+
+                <div class="form-field">
+                    <label for="new-student-name">Full name</label>
+                    <input
+                        type="text"
+                        id="new-student-name"
+                        name="name"
+                        maxlength="100"
+                        required
+                    >
+                </div>
+
+                <div class="form-field">
+                    <label for="new-student-email">Email</label>
+                    <input
+                        type="email"
+                        id="new-student-email"
+                        name="email"
+                        maxlength="254"
+                        required
+                    >
+                </div>
+
+                <button type="submit">Create student account</button>
+
+                <p id="create-student-feedback" role="status"></p>
+            </form>
+            
+            <!-- Edit the student selected from the table. -->
+            <form id="edit-student-form" hidden>
+                <h3>Edit student account</h3>
+
+                <div class="form-field">
+                    <label for="edit-student-name">Full name</label>
+                    <input
+                        type="text"
+                        id="edit-student-name"
+                        name="name"
+                        maxlength="100"
+                        required
+                    >
+                </div>
+
+                <div class="form-field">
+                    <label for="edit-student-email">Email</label>
+                    <input
+                        type="email"
+                        id="edit-student-email"
+                        name="email"
+                        maxlength="254"
+                        required
+                    >
+                </div>
+
+                <button type="submit">Save changes</button>
+
+                <button type="button" id="cancel-student-edit">
+                    Cancel
+                </button>
+
+                <p id="edit-student-feedback" role="status"></p>
+            </form>
+
+            <p id="student-accounts-feedback" role="status">
+                Loading student accounts...
+            </p>
+
+            <div class="staff-accounts-table-wrap">
+                <table class="administrator-table">
+                    <caption>Student accounts</caption>
+
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Account status</th>
+                            <th scope="col">Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody id="administrator-students-list"></tbody>
                 </table>
             </div>
         </details>
