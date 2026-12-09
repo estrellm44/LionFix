@@ -1,10 +1,16 @@
 package edu.psu.lionfix;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -49,18 +55,19 @@ public class AdminRequestsController {
     public record ResolutionInput(String status, String note) {
     }
 
-    // Load reports, including their latest saved classification recommendation.
+    // Load reports with their recommendations and attachment URLs.
     @GetMapping("/api/administrator/issues")
     public List<Map<String, Object>> getAdministratorIssues() {
         requireAdministrator();
 
+        // COALESCE keeps the existing database value when the submitted value is null
         List<Map<String, Object>> reports = jdbc.queryForList("""
                 SELECT
                     report.id,
                     report.description,
                     student_category.name AS studentCategory,
                     final_category.name AS finalCategory,
-                    COALESCE(
+                    COALESCE( 
                         final_category.name,
                         student_category.name
                     ) AS category,
@@ -91,14 +98,30 @@ public class AdminRequestsController {
                 ORDER BY report.created_at DESC, report.id DESC
                 """);
 
-        // Keep the recommendation separate from the administrator's final choices.
         for (Map<String, Object> report : reports) {
             long reportId = ((Number) report.get("id")).longValue();
 
+            // Keep recommendations separate from the final choices.
             report.put(
                     "aiRecommendation",
                     getLatestRecommendation(reportId)
             );
+
+            // Supply a photo URL only when an attachment exists.
+            Integer attachmentCount = jdbc.queryForObject("""
+                    SELECT COUNT(*)
+                    FROM attachments
+                    WHERE issue_report_id = ?
+                    """, Integer.class, reportId);
+
+            if (attachmentCount != null && attachmentCount > 0) {
+                report.put(
+                        "attachmentUrl",
+                        "/api/administrator/issues/"
+                                + reportId
+                                + "/attachment"
+                );
+            }
         }
 
         return reports;
@@ -147,36 +170,80 @@ public class AdminRequestsController {
 
         requireAdministrator();
 
-        // Check that the category is active and the department exists.
-        List<Long> categoryIds = jdbc.queryForList("""
-                SELECT id
-                FROM categories
-                WHERE name = ? COLLATE NOCASE
-                    AND active = 1
-                """, Long.class, input.category());
+        // Blank choices are allowed when keeping a report pending.
+        String category = input.category() == null
+                ? ""
+                : input.category().trim();
 
-        List<Long> departmentIds = jdbc.queryForList("""
-                SELECT id
-                FROM departments
-                WHERE name = ? COLLATE NOCASE
-                """, Long.class, input.department());
+        String priority = input.priority() == null
+                ? ""
+                : input.priority().trim();
 
-        if (categoryIds.isEmpty() || departmentIds.isEmpty()) {
+        String department = input.department() == null
+                ? ""
+                : input.department().trim();
+
+        if (!input.keepPending()
+                && (category.isEmpty()
+                        || priority.isEmpty()
+                        || department.isEmpty())) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Choose a valid category and department."
+                    "Choose a category, priority, and department."
             );
         }
 
-        if (!List.of("Low", "Medium", "High").contains(
-                input.priority() == null ? "" : input.priority())) {
+        // Validate any category supplied by the administrator.
+        Long categoryId = null;
+
+        if (!category.isEmpty()) {
+            List<Long> categoryIds = jdbc.queryForList("""
+                    SELECT id
+                    FROM categories
+                    WHERE name = ? COLLATE NOCASE
+                        AND active = 1
+                    """, Long.class, category);
+
+            if (categoryIds.isEmpty()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Choose a valid category."
+                );
+            }
+
+            categoryId = categoryIds.get(0);
+        }
+
+        // Validate any department supplied by the administrator.
+        Long departmentId = null;
+
+        if (!department.isEmpty()) {
+            List<Long> departmentIds = jdbc.queryForList("""
+                    SELECT id
+                    FROM departments
+                    WHERE name = ? COLLATE NOCASE
+                    """, Long.class, department);
+
+            if (departmentIds.isEmpty()) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "Choose a valid department."
+                );
+            }
+
+            departmentId = departmentIds.get(0);
+        }
+
+        if (!priority.isEmpty()
+                && !List.of("Low", "Medium", "High").contains(priority)) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Choose Low, Medium, or High priority."
             );
         }
-
+        
         List<Map<String, Object>> reports = jdbc.queryForList("""
                 SELECT student_id, status
                 FROM issue_reports
@@ -259,20 +326,20 @@ public class AdminRequestsController {
             );
         }
 
-        // Preserve the student's category and save the final choice separately.
+        // Save entered choices while keeping saved values for blank fields.
         int updated = jdbc.update("""
                 UPDATE issue_reports
-                SET final_category_id = ?,
-                    priority = ?,
-                    department_id = ?,
+                SET final_category_id = COALESCE(?, final_category_id),
+                    priority = COALESCE(?, priority),
+                    department_id = COALESCE(?, department_id),
                     status = ?,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE id = ?
                     AND status = ?
                 """,
-                categoryIds.get(0),
-                input.priority(),
-                departmentIds.get(0),
+                categoryId,
+                priority.isEmpty() ? null : priority,
+                departmentId,
                 decision.newStatus().displayName(),
                 id,
                 oldStatus
@@ -285,6 +352,7 @@ public class AdminRequestsController {
             );
         }
 
+        // Create an assignment only when a staff member is being assigned.
         if (decision.assigneeId() != null) {
             Long administratorId = getAdministratorId();
 
@@ -313,7 +381,7 @@ public class AdminRequestsController {
                 "message", decision.message()
         );
     }
-
+    
     // Close resolved work or return it to the assigned staff member.
     @Transactional
     @PatchMapping("/api/administrator/issues/{id}/resolution")
@@ -468,6 +536,57 @@ public class AdminRequestsController {
                 "status", requested.displayName(),
                 "message", "Resolution review saved"
         );
+    }
+
+    // Serve an attached photo for administrator review.
+    @GetMapping("/api/administrator/issues/{id}/attachment")
+    public ResponseEntity<Resource> getReportAttachment(
+            @PathVariable("id") long id) {
+
+        requireAdministrator();
+
+        List<Map<String, Object>> attachments = jdbc.queryForList("""
+                SELECT storage_key, mime_type
+                FROM attachments
+                WHERE issue_report_id = ?
+                """, id);
+
+        if (attachments.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Attachment not found"
+            );
+        }
+
+        Map<String, Object> attachment = attachments.get(0);
+
+        Path uploadDirectory = Path.of("../../uploads")
+                .toAbsolutePath()
+                .normalize();
+
+        Path photoPath = uploadDirectory
+                .resolve((String) attachment.get("storage_key"))
+                .normalize();
+
+        if (!photoPath.startsWith(uploadDirectory)
+                || !Files.isRegularFile(photoPath)
+                || !Files.isReadable(photoPath)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Attachment not found"
+            );
+        }
+
+        Resource photo = new FileSystemResource(photoPath);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(
+                        (String) attachment.get("mime_type")
+                ))
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Cache-Control", "private, no-store")
+                .body(photo);
     }
 
     // Load the latest saved recommendation using the frontend's field names.

@@ -273,23 +273,26 @@ async function saveAssignment(keepPending) {
         return;
     }
 
-    // Category, priority, and department are required for either action.
-    const reviewFields = [
-        categorySelect,
-        prioritySelect,
-        departmentSelect
-    ];
+    // Require complete choices only when assigning a staff member.
+    if (!keepPending) {
+        const reviewFields = [
+            categorySelect,
+            prioritySelect,
+            departmentSelect,
+            staffSelect
+        ];
 
-    for (const field of reviewFields) {
-        if (!field.reportValidity()) {
+        for (const field of reviewFields) {
+            if (!field.reportValidity()) {
+                return;
+            }
+        }
+
+        if (!staffSelect.value) {
+            assignmentFeedback.textContent =
+                "Select an available staff member.";
             return;
         }
-    }
-
-    if (!keepPending && !staffSelect.value) {
-        assignmentFeedback.textContent =
-            "Select an available staff member.";
-        return;
     }
 
     savingAssignment = true;
@@ -331,10 +334,11 @@ async function saveAssignment(keepPending) {
             );
         }
 
-        // Reload the reports and staff from SQLite.
+        // Close the review only after the backend confirms the save.
+        reviewSection.hidden = true;
+
+        // Refresh the queues, counts, and saved report choices.
         await loadAdministratorIssues();
-
-
     } catch (error) {
         console.error(error);
         assignmentFeedback.textContent = error.message;
@@ -345,12 +349,6 @@ async function saveAssignment(keepPending) {
             staffSelect.disabled || !staffSelect.value;
     }
 }
-
-// Assign the selected staff member.
-classificationForm.onsubmit = function (event) {
-    event.preventDefault();
-    saveAssignment(false);
-};
 
 // Save the review without assigning anyone.
 pendingButton.onclick = function () {
