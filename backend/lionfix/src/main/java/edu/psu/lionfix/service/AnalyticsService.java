@@ -60,7 +60,7 @@ public class AnalyticsService {
                 ((Number) values.get("resolvedReports")).longValue();
 
         Number averageHours =
-                (Number) values.get("averageHoursToClose");
+                (Number) values.get("averageResponseHours");
 
         Map<String, Object> overview = new LinkedHashMap<>();
 
@@ -68,7 +68,7 @@ public class AnalyticsService {
         overview.put("totalReports", values.get("totalReports"));
         overview.put("reportsThisMonth", values.get("reportsThisMonth"));
 
-        // An empty database has no meaningful resolution percentage.
+        // Linked duplicates are excluded from the resolution rate.
         overview.put(
                 "resolutionRate",
                 primaryReports == 0
@@ -76,18 +76,20 @@ public class AnalyticsService {
                         : resolvedReports * 100.0 / primaryReports
         );
 
+        // Response time runs from submission to the first In Progress entry.
         overview.put(
-                "averageHoursToClose",
+                "averageResponseHours",
                 averageHours == null
                         ? null
                         : averageHours.doubleValue()
         );
 
         overview.put(
-                "completionSampleSize",
-                values.get("completionSampleSize")
+                "responseSampleSize",
+                values.get("responseSampleSize")
         );
 
+        // SLA targets have not been defined for the prototype.
         overview.put("slaCompliance", null);
         overview.put("slaStatus", "Not configured");
 

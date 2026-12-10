@@ -114,7 +114,6 @@ function displayAdministratorIssues() {
     issuesList.replaceChildren();
     reviewSection.hidden = true;
 
-    // Prevent an old duplicate response from changing the hidden review.
     duplicateLookupVersion++;
 
     const unassignedReports = requests.filter(function (request) {
@@ -667,6 +666,7 @@ async function loadDuplicateCandidates(requestId) {
             result.setAttribute("role", "status");
 
             actions.append(confirmButton, " ", dismissButton);
+
             card.append(
                 title,
                 similarity,
@@ -726,7 +726,7 @@ async function loadDuplicateCandidates(requestId) {
                     saving = false;
                     displayDecision();
 
-                    // Linking changes the analytics denominator.
+                    // Linking changes which reports count in analytics.
                     loadAnalytics();
                 } catch (error) {
                     console.error(error);
@@ -852,6 +852,7 @@ function displayStaffAccounts() {
         editButton.type = "button";
         editButton.textContent = "Edit";
         editButton.disabled = savingStaffAccount;
+
         editButton.setAttribute(
             "aria-label",
             `Edit account for ${staff.name}`
@@ -866,6 +867,7 @@ function displayStaffAccounts() {
         toggleButton.textContent =
             staff.active ? "Deactivate" : "Activate";
         toggleButton.disabled = savingStaffAccount;
+
         toggleButton.setAttribute(
             "aria-label",
             `${toggleButton.textContent} account for ${staff.name}`
@@ -1081,13 +1083,12 @@ function displayAnalytics() {
         closed;
 }
 
-// Load the agreed analytics from the backend.
+// Load response-time analytics from the backend.
 async function loadAnalytics() {
     const version = ++analyticsLookupVersion;
     const analyticsFeedback =
         document.getElementById("analytics-feedback");
 
-    // Keep the rest of the dashboard usable before its HTML is updated.
     if (!analyticsFeedback) {
         return;
     }
@@ -1095,7 +1096,7 @@ async function loadAnalytics() {
     const metricIds = [
         "analytics-month",
         "analytics-resolution-rate",
-        "analytics-average-close"
+        "analytics-average-response"
     ];
 
     analyticsFeedback.textContent = "Loading analytics...";
@@ -1131,12 +1132,12 @@ async function loadAnalytics() {
                 : `${Number(analytics.resolutionRate).toFixed(1)}%`;
 
         const average =
-            document.getElementById("analytics-average-close");
+            document.getElementById("analytics-average-response");
 
-        if (analytics.averageHoursToClose == null) {
+        if (analytics.averageResponseHours == null) {
             average.textContent = "Not available";
         } else {
-            const hours = Number(analytics.averageHoursToClose);
+            const hours = Number(analytics.averageResponseHours);
 
             average.textContent = hours < 1
                 ? `${(hours * 60).toFixed(1)} minutes`
@@ -1146,12 +1147,12 @@ async function loadAnalytics() {
         document.getElementById("analytics-sla").textContent =
             analytics.slaStatus || "Not configured";
 
-        const count = Number(analytics.completionSampleSize);
+        const count = Number(analytics.responseSampleSize);
 
         analyticsFeedback.textContent = count === 0
-            ? "No closed reports have recorded completion times yet."
-            : `Average time to close is based on ${count} ` +
-                `${count === 1 ? "report" : "reports"} with recorded completion times.`;
+            ? "No reports have a recorded staff start time yet."
+            : `Average response time is based on ${count} ` +
+                `${count === 1 ? "report" : "reports"} with recorded staff start times.`;
     } catch (error) {
         console.error(error);
 
@@ -1174,7 +1175,7 @@ async function loadAnalytics() {
 
 // Load reports and staff before displaying the dashboard.
 async function loadAdministratorIssues() {
-    // Analytics failure does not prevent the report queues from loading.
+    // Analytics failure does not prevent report queues from loading.
     loadAnalytics();
 
     administratorPagination.hidden = true;

@@ -5,7 +5,7 @@ import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-// Read report counts and recorded completion times.
+// Read report counts and time from submission to the first staff start.
 @Repository
 public class AnalyticsRepository {
 
@@ -29,11 +29,11 @@ public class AnalyticsRepository {
                                 THEN unixepoch(changed_at)
                             END
                         ) AS submitted_at,
-                        MAX(
-                            CASE WHEN new_status = 'Closed'
+                        MIN(
+                            CASE WHEN new_status = 'In Progress'
                                 THEN unixepoch(changed_at)
                             END
-                        ) AS closed_at
+                        ) AS first_response_at
                     FROM status_history
                     GROUP BY issue_report_id
                 ),
@@ -47,7 +47,7 @@ public class AnalyticsRepository {
                             history.submitted_at,
                             unixepoch(report.created_at)
                         ) AS submitted_at,
-                        history.closed_at
+                        history.first_response_at
                     FROM issue_reports AS report
                     JOIN report_progress AS progress
                         ON progress.report_id = report.id
@@ -75,18 +75,16 @@ public class AnalyticsRepository {
                     ), 0) AS resolvedReports,
                     COUNT(
                         CASE WHEN primary_report_id IS NULL
-                            AND status = 'Closed'
-                            AND closed_at >= submitted_at
+                            AND first_response_at >= submitted_at
                             THEN 1
                         END
-                    ) AS completionSampleSize,
+                    ) AS responseSampleSize,
                     AVG(
                         CASE WHEN primary_report_id IS NULL
-                            AND status = 'Closed'
-                            AND closed_at >= submitted_at
-                            THEN (closed_at - submitted_at) / 3600.0
+                            AND first_response_at >= submitted_at
+                            THEN (first_response_at - submitted_at) / 3600.0
                         END
-                    ) AS averageHoursToClose
+                    ) AS averageResponseHours
                 FROM report_data
                 """,
                 monthStart,
