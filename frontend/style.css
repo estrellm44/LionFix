@@ -1975,3 +1975,14 @@ summary:focus-visible {
     font-size: 14px;
     font-weight: 700;
 }
+
+/* Display validation errors beside their related fields. */
+.submission-form .field-error {
+    margin: 6px 0 0;
+    color: #b42318;
+    font-size: 14px;
+}
+
+.submission-form [aria-invalid="true"] {
+    border: 2px solid #b42318;
+}

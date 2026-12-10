@@ -179,7 +179,7 @@ public class StaffRequestsService {
                 && (note.isEmpty() || note.length() > 2000)) {
 
             throw new StaffRequestException(
-                    400,
+                    409,
                     "Describe the repair using 1 to 2000 characters."
             );
         }
