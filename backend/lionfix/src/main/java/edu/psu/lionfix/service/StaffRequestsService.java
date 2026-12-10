@@ -25,18 +25,21 @@ import workflow.TransitionResult;
 public class StaffRequestsService {
 
     private final StaffRequestsRepository repository;
-
-    // Preserve the temporary staff identity until sign-in is connected.
-    private static final String STAFF_EMAIL = "haymitch@example.com";
+    private final CurrentUserService currentUser;
 
     private final Path uploadDirectory = Path.of("../../uploads")
             .toAbsolutePath()
             .normalize();
 
-    public StaffRequestsService(StaffRequestsRepository repository) {
+    public StaffRequestsService(
+            StaffRequestsRepository repository,
+            CurrentUserService currentUser) {
+
         this.repository = repository;
+        this.currentUser = currentUser;
     }
 
+    // Carry an operation failure back to the controller.
     public static class StaffRequestException extends RuntimeException {
 
         private final int statusCode;
@@ -54,14 +57,19 @@ public class StaffRequestsService {
     public record AttachmentFile(Path path, String mimeType) {
     }
 
+    // Load only reports assigned to the signed-in staff member.
     public List<Map<String, Object>> getReports() {
-        return repository.findReports(STAFF_EMAIL);
+        String staffEmail = currentUser.requireRole("Staff").email();
+
+        return repository.findReports(staffEmail);
     }
 
     public Map<String, Object> getReport(long reportId) {
+        String staffEmail = currentUser.requireRole("Staff").email();
+
         // Check assignment before loading the conversation.
         Map<String, Object> report =
-                repository.findReport(reportId, STAFF_EMAIL)
+                repository.findReport(reportId, staffEmail)
                         .orElseThrow(() -> new StaffRequestException(
                                 404,
                                 "Request not found"
@@ -94,9 +102,12 @@ public class StaffRequestsService {
         return report;
     }
 
+    // Serve photos only for reports assigned to the signed-in staff member.
     public AttachmentFile getAttachment(long reportId) {
+        String staffEmail = currentUser.requireRole("Staff").email();
+
         StaffRequestsRepository.AttachmentData attachment =
-                repository.findAttachment(reportId, STAFF_EMAIL)
+                repository.findAttachment(reportId, staffEmail)
                         .orElseThrow(() -> new StaffRequestException(
                                 404,
                                 "Photo not found"
@@ -201,11 +212,14 @@ public class StaffRequestsService {
         return Map.of("status", requested.displayName());
     }
 
-    // Save a staff update or inquiry and its associated notification.
+    // Save an update or inquiry from the signed-in assigned staff member.
     @Transactional
     public Map<String, String> postMessage(
             long reportId,
             StaffMessageRequest input) {
+
+        StaffRequestsRepository.AssignedReport report =
+                requireAssignedReport(reportId);
 
         String text = input.text() == null ? "" : input.text().trim();
 
@@ -224,9 +238,6 @@ public class StaffRequestsService {
                     "Choose an update or a request for information."
             );
         }
-
-        StaffRequestsRepository.AssignedReport report =
-                requireAssignedReport(reportId);
 
         if ("Closed".equals(report.status())) {
             throw new StaffRequestException(
@@ -261,10 +272,13 @@ public class StaffRequestsService {
         return Map.of("status", "Message saved");
     }
 
+    // Confirm the report belongs to the signed-in staff member's assignments.
     private StaffRequestsRepository.AssignedReport requireAssignedReport(
             long reportId) {
 
-        return repository.findAssignedReport(reportId, STAFF_EMAIL)
+        String staffEmail = currentUser.requireRole("Staff").email();
+
+        return repository.findAssignedReport(reportId, staffEmail)
                 .orElseThrow(() -> new StaffRequestException(
                         404,
                         "Request not found"

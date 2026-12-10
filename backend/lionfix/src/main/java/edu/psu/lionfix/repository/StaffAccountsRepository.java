@@ -19,18 +19,6 @@ public class StaffAccountsRepository {
     public record StaffAccount(Long departmentId) {
     }
 
-    public boolean administratorExists(String email) {
-        Integer count = jdbc.queryForObject("""
-                SELECT COUNT(*)
-                FROM users
-                WHERE email = ?
-                    AND role = 'Administrator'
-                    AND active = 1
-                """, Integer.class, email);
-
-        return count != null && count == 1;
-    }
-
     public Optional<StaffAccount> findStaff(long id) {
         List<StaffAccount> accounts = jdbc.query("""
                 SELECT staff.department_id
@@ -86,12 +74,23 @@ public class StaffAccountsRepository {
         return count != null && count > 0;
     }
 
-    public long insertAccount(String name, String email) {
+    // Receive an already encoded password from the service.
+    public long insertAccount(
+            String name,
+            String email,
+            String passwordHash) {
+
         Long id = jdbc.queryForObject("""
-                INSERT INTO users (name, email, role, active)
-                VALUES (?, ?, 'Staff', 1)
+                INSERT INTO users (
+                    name,
+                    email,
+                    password_hash,
+                    role,
+                    active
+                )
+                VALUES (?, ?, ?, 'Staff', 1)
                 RETURNING id
-                """, Long.class, name, email);
+                """, Long.class, name, email, passwordHash);
 
         if (id == null) {
             throw new IllegalStateException(
@@ -113,6 +112,7 @@ public class StaffAccountsRepository {
                 """, userId, departmentId);
     }
 
+    // Editing account details preserves the existing password.
     public void updateAccount(long id, String name, String email) {
         jdbc.update("""
                 UPDATE users

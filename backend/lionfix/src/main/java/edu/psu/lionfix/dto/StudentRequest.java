@@ -9,7 +9,8 @@ import jakarta.validation.constraints.Size;
 // Student account details received from the administrator.
 public record StudentRequest(
         @NotBlank @Size(max = 100) String name,
-        @NotBlank @Email @Size(max = 254) String email) {
+        @NotBlank @Email @Size(max = 254) String email,
+        @Size(min = 12, max = 72) String password) {
 
     public StudentRequest {
         name = name == null ? "" : name.trim();
@@ -17,5 +18,7 @@ public record StudentRequest(
         email = email == null
                 ? ""
                 : email.trim().toLowerCase(Locale.ROOT);
+
+        // Preserve the password exactly as entered, including spaces.
     }
 }

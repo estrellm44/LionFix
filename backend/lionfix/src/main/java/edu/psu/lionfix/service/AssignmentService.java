@@ -1,13 +1,13 @@
 package edu.psu.lionfix.service;
 
-import edu.psu.lionfix.dto.AssignmentRequest;
-import edu.psu.lionfix.repository.AssignmentRepository;
-
 import java.util.HashSet;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import edu.psu.lionfix.dto.AssignmentRequest;
+import edu.psu.lionfix.repository.AssignmentRepository;
 
 import assignment.AssignmentDecision;
 import assignment.AssignmentRules;
@@ -15,13 +15,19 @@ import notification.Notification;
 import notification.NotificationMessages;
 import workflow.IssueStatus;
 
+// Coordinate administrator classification and staff assignment.
 @Service
 public class AssignmentService {
 
     private final AssignmentRepository repository;
+    private final CurrentUserService currentUser;
 
-    public AssignmentService(AssignmentRepository repository) {
+    public AssignmentService(
+            AssignmentRepository repository,
+            CurrentUserService currentUser) {
+
         this.repository = repository;
+        this.currentUser = currentUser;
     }
 
     public record AssignmentResult(String status, String message) {
@@ -48,13 +54,8 @@ public class AssignmentService {
             long reportId,
             AssignmentRequest input) {
 
-        // Keep the current prototype identity until sign-in is connected.
-        long administratorId = repository
-                .findAdministratorId("plutarch@example.com")
-                .orElseThrow(() -> new AssignmentException(
-                        403,
-                        "Administrator account unavailable"
-                ));
+        long administratorId =
+                currentUser.requireRole("Administrator").id();
 
         String category = trimmed(input.category());
         String priority = trimmed(input.priority());
@@ -124,7 +125,7 @@ public class AssignmentService {
                 ? rules.keepPending(currentStatus)
                 : rules.assign(
                         currentStatus,
-                        input.department(),
+                        department,
                         input.staffId(),
                         repository.findStaffMembers()
                 );
@@ -160,6 +161,7 @@ public class AssignmentService {
                     administratorId
             );
 
+            // Notify the report owner and the assigned staff member.
             for (Notification notification :
                     NotificationMessages.reportAssigned(
                             report.studentId(),

@@ -24,13 +24,18 @@ import workflow.TransitionResult;
 public class AdminRequestsService {
 
     private final AdminRequestsRepository repository;
+    private final CurrentUserService currentUser;
 
     private final Path uploadDirectory = Path.of("../../uploads")
             .toAbsolutePath()
             .normalize();
 
-    public AdminRequestsService(AdminRequestsRepository repository) {
+    public AdminRequestsService(
+            AdminRequestsRepository repository,
+            CurrentUserService currentUser) {
+
         this.repository = repository;
+        this.currentUser = currentUser;
     }
 
     // Carry an operation failure back to the controller.
@@ -198,6 +203,7 @@ public class AdminRequestsService {
             );
         }
 
+        // Preserve the staff repair note and record the administrator's review.
         String updateText = requested == IssueStatus.CLOSED
                 ? "Report closed." + (note.isEmpty() ? "" : " " + note)
                 : "Returned for more work: " + note;
@@ -232,12 +238,8 @@ public class AdminRequestsService {
         );
     }
 
-    // Preserve the temporary prototype identity.
+    // Verify the signed-in administrator and return their account ID.
     private long requireAdministrator() {
-        return repository.findAdministratorId("plutarch@example.com")
-                .orElseThrow(() -> new ReviewException(
-                        403,
-                        "Administrator account unavailable"
-                ));
+        return currentUser.requireRole("Administrator").id();
     }
 }

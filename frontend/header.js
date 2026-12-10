@@ -3,7 +3,7 @@ const siteHeader = document.getElementById("site-header");
 
 if (siteHeader) {
     siteHeader.innerHTML = `
-        <a href="index.html" class="logo" aria-label="LionFix home">
+        <a href="/login.html" class="logo" aria-label="LionFix home">
             LF
         </a>
 
@@ -17,26 +17,26 @@ if (siteHeader) {
                 <span id="header-user-name" hidden></span>
 
                 <a
-                    href="login.html"
+                    href="/login.html"
                     id="header-sign-in"
                     class="header-account-button"
+                    hidden
                 >
                     Sign in
                 </a>
 
-                <form
-                    id="header-sign-out-form"
-                    action="/logout"
-                    method="post"
-                    hidden
+                <button
+                    type="button"
+                    id="header-sign-out"
+                    class="header-account-button"
                 >
-                    <button
-                        type="submit"
-                        class="header-account-button"
-                    >
-                        Sign out
-                    </button>
-                </form>
+                    Sign out
+                </button>
+
+                <span
+                    id="header-account-feedback"
+                    role="status"
+                ></span>
             </div>
 
             <div class="notifications">
@@ -80,4 +80,142 @@ if (siteHeader) {
             </div>
         </div>
     `;
+
+    const logo = siteHeader.querySelector(".logo");
+    const userName = document.getElementById("header-user-name");
+    const signInLink = document.getElementById("header-sign-in");
+    const signOutButton = document.getElementById("header-sign-out");
+    const accountFeedback =
+        document.getElementById("header-account-feedback");
+    const notificationArea = siteHeader.querySelector(".notifications");
+    const navigation = document.querySelector(".main-navigation");
+
+    // Remove the old links while the signed-in role is loading.
+    if (navigation) {
+        navigation.replaceChildren();
+    }
+
+    // Build navigation appropriate to the signed-in account.
+    function displayAccountNavigation(account) {
+        if (!navigation) {
+            return;
+        }
+
+        const linksByRole = {
+            Student: [
+                { text: "Student", href: "/index.html" },
+                { text: "Report Issue", href: "/report-issue.html" }
+            ],
+            Staff: [
+                { text: "Staff", href: "/staff.html" }
+            ],
+            Administrator: [
+                { text: "Administrator", href: "/administrator.html" }
+            ]
+        };
+
+        navigation.replaceChildren();
+
+        for (const item of linksByRole[account.role] ?? []) {
+            const link = document.createElement("a");
+
+            link.href = item.href;
+            link.textContent = item.text;
+
+            if (
+                window.location.pathname === item.href ||
+                (
+                    window.location.pathname === "/" &&
+                    item.href === "/index.html"
+                )
+            ) {
+                link.setAttribute("aria-current", "page");
+            }
+
+            navigation.appendChild(link);
+        }
+    }
+
+    // Load account information from the authenticated server session.
+    async function loadHeaderAccount() {
+        try {
+            const response = await fetch("/api/auth/me", {
+                cache: "no-store"
+            });
+
+            if (response.status === 401) {
+                userName.hidden = true;
+                signInLink.hidden = false;
+                signOutButton.hidden = true;
+                notificationArea.hidden = true;
+                logo.href = "/login.html";
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error("Unable to load account information.");
+            }
+
+            const account = await response.json();
+
+            userName.textContent = account.name;
+            userName.hidden = false;
+
+            signInLink.hidden = true;
+            signOutButton.hidden = false;
+
+            logo.href = account.dashboardUrl;
+
+            // Administrator notifications are not connected yet.
+            notificationArea.hidden =
+                account.role === "Administrator";
+
+            displayAccountNavigation(account);
+        } catch (error) {
+            console.error(error);
+
+            accountFeedback.textContent =
+                "Unable to load account information. Please refresh.";
+        }
+    }
+
+    // End the authenticated session using a protected POST request.
+    signOutButton.addEventListener("click", async function () {
+        signOutButton.disabled = true;
+        accountFeedback.textContent = "";
+
+        try {
+            const tokenResponse = await fetch("/api/auth/csrf", {
+                cache: "no-store"
+            });
+
+            if (!tokenResponse.ok) {
+                throw new Error("Could not prepare sign out.");
+            }
+
+            const csrf = await tokenResponse.json();
+
+            const response = await fetch("/logout", {
+                method: "POST",
+                headers: {
+                    [csrf.headerName]: csrf.token
+                }
+            });
+
+            if (!response.ok) {
+                throw new Error("Could not sign out.");
+            }
+
+            window.location.href = "/login.html?logout";
+        } catch (error) {
+            console.error(error);
+
+            accountFeedback.textContent =
+                "Unable to sign out. Please try again.";
+
+            signOutButton.disabled = false;
+        }
+    });
+
+    loadHeaderAccount();
 }

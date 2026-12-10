@@ -19,16 +19,18 @@ import notification.NotificationMessages;
 public class StudentRequestsService {
 
     private final StudentRequestsRepository repository;
-
-    // Preserve the temporary student identity until sign-in is connected.
-    private static final String STUDENT_EMAIL = "katniss@example.com";
+    private final CurrentUserService currentUser;
 
     private final Path uploadDirectory = Path.of("../../uploads")
             .toAbsolutePath()
             .normalize();
 
-    public StudentRequestsService(StudentRequestsRepository repository) {
+    public StudentRequestsService(
+            StudentRequestsRepository repository,
+            CurrentUserService currentUser) {
+
         this.repository = repository;
+        this.currentUser = currentUser;
     }
 
     public static class StudentRequestException extends RuntimeException {
@@ -49,13 +51,17 @@ public class StudentRequestsService {
     }
 
     public List<Map<String, Object>> getReports() {
-        return repository.findReports(STUDENT_EMAIL);
+        String studentEmail = currentUser.requireRole("Student").email();
+
+        return repository.findReports(studentEmail);
     }
 
     public Map<String, Object> getReport(long reportId) {
+        String studentEmail = currentUser.requireRole("Student").email();
+
         // Check ownership before loading messages or attachment information.
         Map<String, Object> report =
-                repository.findReport(reportId, STUDENT_EMAIL)
+                repository.findReport(reportId, studentEmail)
                         .orElseThrow(() -> new StudentRequestException(
                                 404,
                                 "Request not found"
@@ -89,8 +95,10 @@ public class StudentRequestsService {
     }
 
     public AttachmentFile getAttachment(long reportId) {
+        String studentEmail = currentUser.requireRole("Student").email();
+
         StudentRequestsRepository.AttachmentData attachment =
-                repository.findAttachment(reportId, STUDENT_EMAIL)
+                repository.findAttachment(reportId, studentEmail)
                         .orElseThrow(() -> new StudentRequestException(
                                 404,
                                 "Photo not found"
@@ -117,6 +125,8 @@ public class StudentRequestsService {
             long messageId,
             ReplyRequest input) {
 
+        String studentEmail = currentUser.requireRole("Student").email();
+
         String replyText = input.text() == null
                 ? ""
                 : input.text().trim();
@@ -131,7 +141,7 @@ public class StudentRequestsService {
         int updated = repository.markInquiryAnswered(
                 reportId,
                 messageId,
-                STUDENT_EMAIL
+                studentEmail
         );
 
         if (updated != 1) {

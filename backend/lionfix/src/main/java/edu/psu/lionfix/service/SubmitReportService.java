@@ -37,6 +37,7 @@ public class SubmitReportService {
 
     private final SubmitReportRepository repository;
     private final TransactionTemplate transaction;
+    private final CurrentUserService currentUser;
 
     // Preserve the existing replaceable classifier interface.
     private final IClassifier classifier = new RuleBasedClassifier();
@@ -51,10 +52,12 @@ public class SubmitReportService {
 
     public SubmitReportService(
             SubmitReportRepository repository,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            CurrentUserService currentUser) {
 
         this.repository = repository;
         this.transaction = new TransactionTemplate(transactionManager);
+        this.currentUser = currentUser;
     }
 
     public static class SubmissionException extends RuntimeException {
@@ -85,6 +88,9 @@ public class SubmitReportService {
             NewReport report,
             ReportPhoto upload) throws IOException {
 
+        // Use the active student identified by the authenticated session.
+        long studentId = currentUser.requireRole("Student").id();
+
         ReportValidator validator = new ReportValidator(
                 new HashSet<>(repository.findActiveCategories()),
                 Set.of("Main Campus"),
@@ -100,13 +106,6 @@ public class SubmitReportService {
                     validation.errorsByField()
             );
         }
-
-        long studentId = repository.findStudentId("katniss@example.com")
-                .orElseThrow(() -> new SubmissionException(
-                        403,
-                        "The student account is unavailable.",
-                        Map.of()
-                ));
 
         long categoryId = repository.findCategoryId(report.category())
                 .orElseThrow(() -> new SubmissionException(

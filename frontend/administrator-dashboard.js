@@ -1,4 +1,26 @@
-// Display administrator queues and the selected report's review.
+// Include the current session's security token when saving admin changes.
+async function sendAdminRequest(url, options) {
+    const tokenResponse = await fetch("/api/auth/csrf", {
+        cache: "no-store"
+    });
+
+    if (!tokenResponse.ok) {
+        throw new Error(
+            "Unable to prepare your changes. Please try again."
+        );
+    }
+
+    const csrf = await tokenResponse.json();
+    const headers = new Headers(options.headers);
+
+    headers.set(csrf.headerName, csrf.token);
+
+    return fetch(url, {
+        ...options,
+        headers
+    });
+}
+
 // Load reports and staff accounts from SQLite through the backend.
 let requests = [];
 let staffMembers = [];
@@ -66,7 +88,7 @@ function hasOption(select, value) {
     });
 }
 
-// Read a backend error response.
+// Read a backend response and show its error message when available.
 async function readResponse(response, fallbackMessage) {
     const result = await response.json().catch(function () {
         return null;
@@ -397,7 +419,7 @@ function openReportReview(selectedRequest) {
         assignmentFeedback.textContent = "Saving review...";
 
         try {
-            const response = await fetch(
+            const response = await sendAdminRequest(
                 `/api/administrator/issues/${encodeURIComponent(selectedRequest.id)}/assignment`,
                 {
                     method: "PUT",
@@ -524,7 +546,7 @@ function configureResolutionReview(selectedRequest) {
         resolutionFeedback.textContent = "";
 
         try {
-            const response = await fetch(
+            const response = await sendAdminRequest(
                 `/api/administrator/issues/${encodeURIComponent(selectedRequest.id)}/resolution`,
                 {
                     method: "PATCH",
@@ -575,7 +597,7 @@ async function loadDuplicateCandidates(requestId) {
     section.append(heading, duplicateFeedback);
 
     try {
-        const response = await fetch(
+        const response = await sendAdminRequest(
             `/api/administrator/issues/${encodeURIComponent(requestId)}/duplicates`,
             { method: "POST" }
         );
@@ -670,7 +692,7 @@ async function loadDuplicateCandidates(requestId) {
                 result.textContent = "Saving decision...";
 
                 try {
-                    const response = await fetch(
+                    const response = await sendAdminRequest(
                         `/api/administrator/issues/${encodeURIComponent(requestId)}` +
                         `/duplicates/${encodeURIComponent(candidate.candidateId)}`,
                         {
@@ -748,7 +770,7 @@ usersList.closest(".staff-accounts-table-wrap")
 
 // Send staff account changes to the backend.
 async function sendStaffChange(url, method, body) {
-    const response = await fetch(url, {
+    const response = await sendAdminRequest(url, {
         method,
         headers: {
             "Content-Type": "application/json"
@@ -759,7 +781,7 @@ async function sendStaffChange(url, method, body) {
     return readResponse(
         response,
         response.status === 400
-            ? "Check the name, email, and department."
+            ? "Check the account details and initial password."
             : "Unable to save the staff account. Please try again."
     );
 }
@@ -875,7 +897,7 @@ function displayStaffAccounts() {
     });
 }
 
-// Create a staff account in SQLite.
+// Create a staff account with an initial password.
 createStaffForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
@@ -887,14 +909,32 @@ createStaffForm.addEventListener("submit", async function (event) {
     const emailInput = document.getElementById("new-staff-email");
     const departmentInput =
         document.getElementById("new-staff-department");
+    const passwordInput =
+        document.getElementById("new-staff-password");
 
     const name = nameInput.value.trim();
     const email = emailInput.value.trim().toLowerCase();
+
+    // Preserve the password exactly as entered.
+    const password = passwordInput.value;
+
+    createStaffFeedback.textContent = "";
+    passwordInput.setCustomValidity("");
 
     if (!name) {
         createStaffFeedback.textContent = "Enter a staff member's name.";
         nameInput.focus();
         return;
+    }
+
+    if (
+        !password.trim() ||
+        password.length < 12 ||
+        new TextEncoder().encode(password).length > 72
+    ) {
+        passwordInput.setCustomValidity(
+            "Use at least 12 characters and no more than 72 UTF-8 bytes."
+        );
     }
 
     if (!createStaffForm.reportValidity()) {
@@ -911,7 +951,8 @@ createStaffForm.addEventListener("submit", async function (event) {
             {
                 name,
                 email,
-                department: departmentInput.value
+                department: departmentInput.value,
+                password
             }
         );
 
@@ -929,6 +970,12 @@ createStaffForm.addEventListener("submit", async function (event) {
         setStaffSaving(false);
     }
 });
+
+// Clear any custom password validation when the value changes.
+document.getElementById("new-staff-password")
+    .addEventListener("input", function (event) {
+        event.target.setCustomValidity("");
+    });
 
 // Open the editor for the selected staff account.
 function openStaffEditor(staff) {
@@ -957,7 +1004,7 @@ cancelStaffEdit.addEventListener("click", function () {
     editStaffForm.hidden = true;
 });
 
-// Save edits to the selected staff account.
+// Save account edits without changing the existing password.
 editStaffForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 

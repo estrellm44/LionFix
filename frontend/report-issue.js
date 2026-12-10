@@ -101,8 +101,25 @@ form.addEventListener("submit", async function (event) {
     submitButton.textContent = "Submitting...";
 
     try {
+         // Get a security token for the signed-in student's session.
+        const tokenResponse = await fetch("/api/auth/csrf", {
+            cache: "no-store"
+        });
+
+        if (!tokenResponse.ok) {
+            throw new Error(
+                "Unable to prepare your submission. Please try again."
+            );
+        }
+
+        const csrf = await tokenResponse.json();
+
+        // Let the browser set the multipart Content-Type for the photo.
         const response = await fetch("/api/student/issues", {
             method: "POST",
+            headers: {
+                [csrf.headerName]: csrf.token
+            },
             body: submission
         });
 

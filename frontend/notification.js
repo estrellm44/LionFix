@@ -105,9 +105,26 @@ function displayNotifications() {
             notificationsEmpty.hidden = true;
 
             try {
+                // Get a fresh security token for the current session.
+                const tokenResponse = await fetch("/api/auth/csrf", {
+                    cache: "no-store"
+                });
+
+                if (!tokenResponse.ok) {
+                    throw new Error("Unable to load the security token.");
+                }
+
+                const csrf = await tokenResponse.json();
+
+                // Mark the notification as read using the security token.
                 const response = await fetch(
                     `${notificationsEndpoint}/${encodeURIComponent(notification.id)}/read`,
-                    { method: "PATCH" }
+                    {
+                        method: "PATCH",
+                        headers: {
+                            [csrf.headerName]: csrf.token
+                        }
+                    }
                 );
 
                 if (!response.ok) {

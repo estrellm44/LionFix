@@ -1,8 +1,10 @@
 package edu.psu.lionfix.service;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -15,9 +17,17 @@ import edu.psu.lionfix.repository.StaffAccountsRepository;
 public class StaffAccountsService {
 
     private final StaffAccountsRepository repository;
+    private final CurrentUserService currentUser;
+    private final PasswordEncoder passwordEncoder;
 
-    public StaffAccountsService(StaffAccountsRepository repository) {
+    public StaffAccountsService(
+            StaffAccountsRepository repository,
+            CurrentUserService currentUser,
+            PasswordEncoder passwordEncoder) {
+
         this.repository = repository;
+        this.currentUser = currentUser;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public static class StaffAccountException extends RuntimeException {
@@ -34,7 +44,7 @@ public class StaffAccountsService {
         }
     }
 
-    // Save the shared account and staff details together.
+    // Save the account, password hash, and staff details together.
     @Transactional
     public Map<String, Object> createStaff(StaffRequest input) {
         requireAdministrator();
@@ -42,10 +52,27 @@ public class StaffAccountsService {
         long departmentId = requireDepartmentId(input.department());
         checkEmailAvailable(input.email(), null);
 
+        String password = input.password();
+
+        if (password == null
+                || password.isBlank()
+                || password.length() < 12
+                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+
+            throw new StaffAccountException(
+                    400,
+                    "Enter a password of at least 12 characters "
+                            + "and no more than 72 UTF-8 bytes."
+            );
+        }
+
+        String passwordHash = passwordEncoder.encode(password);
+
         try {
             long userId = repository.insertAccount(
                     input.name(),
-                    input.email()
+                    input.email(),
+                    passwordHash
             );
 
             repository.insertStaffMember(userId, departmentId);
@@ -62,6 +89,7 @@ public class StaffAccountsService {
         }
     }
 
+    // Update account details while preserving the role and password.
     @Transactional
     public Map<String, String> updateStaff(
             long id,
@@ -98,6 +126,7 @@ public class StaffAccountsService {
         return Map.of("message", "Staff account updated");
     }
 
+    // Change account status while preserving reports and history.
     @Transactional
     public Map<String, String> setStaffActive(
             long id,
@@ -160,12 +189,8 @@ public class StaffAccountsService {
         }
     }
 
+    // Verify the signed-in administrator's current role and account status.
     private void requireAdministrator() {
-        if (!repository.administratorExists("plutarch@example.com")) {
-            throw new StaffAccountException(
-                    403,
-                    "Administrator account unavailable"
-            );
-        }
+        currentUser.requireRole("Administrator");
     }
 }

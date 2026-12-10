@@ -15,6 +15,8 @@ const editStudentFeedback =
     document.getElementById("edit-student-feedback");
 const cancelStudentEdit =
     document.getElementById("cancel-student-edit");
+const newStudentPassword =
+    document.getElementById("new-student-password");
 
 let studentAccounts = [];
 let editingStudentId = null;
@@ -37,12 +39,25 @@ function setStudentSaving(saving) {
     });
 }
 
-// Send an account change to the backend.
+// Send an account change with the current session's security token.
 async function sendStudentChange(url, method, body) {
+    const tokenResponse = await fetch("/api/auth/csrf", {
+        cache: "no-store"
+    });
+
+    if (!tokenResponse.ok) {
+        throw new Error(
+            "Unable to prepare your changes. Please try again."
+        );
+    }
+
+    const csrf = await tokenResponse.json();
+
     const response = await fetch(url, {
         method,
         headers: {
-            "Content-Type": "application/json"
+            "Content-Type": "application/json",
+            [csrf.headerName]: csrf.token
         },
         body: JSON.stringify(body)
     });
@@ -56,7 +71,7 @@ async function sendStudentChange(url, method, body) {
             result?.detail ||
             result?.message ||
             (response.status === 400
-                ? "Enter a name of up to 100 characters and a valid email."
+                ? "Check the account details and initial password."
                 : "Unable to save the student account.")
         );
     }
@@ -105,16 +120,22 @@ function displayStudentAccounts() {
         editButton.type = "button";
         editButton.textContent = "Edit";
         editButton.disabled = savingStudentAccount;
+
         editButton.setAttribute(
             "aria-label",
             `Edit account for ${student.name}`
         );
 
         editButton.addEventListener("click", function () {
+            if (savingStudentAccount) {
+                return;
+            }
+
             editingStudentId = student.id;
             editStudentName.value = student.name;
             editStudentEmail.value = student.email;
             editStudentFeedback.textContent = "";
+
             editStudentForm.hidden = false;
             editStudentName.focus();
         });
@@ -124,6 +145,7 @@ function displayStudentAccounts() {
         toggleButton.textContent =
             student.active ? "Deactivate" : "Activate";
         toggleButton.disabled = savingStudentAccount;
+
         toggleButton.setAttribute(
             "aria-label",
             `${toggleButton.textContent} account for ${student.name}`
@@ -135,6 +157,7 @@ function displayStudentAccounts() {
             }
 
             setStudentSaving(true);
+
             studentAccountsFeedback.textContent =
                 "Saving account status...";
 
@@ -145,7 +168,7 @@ function displayStudentAccounts() {
                     { active: !student.active }
                 );
 
-                // Update the displayed status after the backend confirms it.
+                // Update the display only after the backend confirms the save.
                 student.active = !student.active;
                 displayStudentAccounts();
 
@@ -153,6 +176,7 @@ function displayStudentAccounts() {
                     `${result.message}.`;
             } catch (error) {
                 console.error(error);
+
                 studentAccountsFeedback.textContent =
                     `${error.message} Refresh to check the current status.`;
             } finally {
@@ -166,13 +190,17 @@ function displayStudentAccounts() {
 
 // Close the editor without saving.
 cancelStudentEdit.addEventListener("click", function () {
+    if (savingStudentAccount) {
+        return;
+    }
+
     editingStudentId = null;
     editStudentForm.reset();
     editStudentForm.hidden = true;
     editStudentFeedback.textContent = "";
 });
 
-// Save changes to the selected student's account.
+// Save account edits without changing the existing password.
 editStudentForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
@@ -213,10 +241,15 @@ editStudentForm.addEventListener("submit", async function (event) {
             student.email = email;
         }
 
+        studentAccounts.sort(function (a, b) {
+            return a.name.localeCompare(b.name);
+        });
+
         displayStudentAccounts();
         editStudentFeedback.textContent = `Changes saved for ${name}.`;
     } catch (error) {
         console.error(error);
+
         editStudentFeedback.textContent =
             `${error.message} Refresh to check the saved details.`;
     } finally {
@@ -224,18 +257,12 @@ editStudentForm.addEventListener("submit", async function (event) {
     }
 });
 
-// Load accounts when the administrator page opens.
-loadStudentAccounts()
-    .then(function () {
-        studentAccountsFeedback.textContent = "";
-    })
-    .catch(function (error) {
-        console.error(error);
-        studentAccountsFeedback.textContent =
-            "Unable to load student accounts. Please try refreshing.";
-    });
+// Clear custom password validation when the value changes.
+newStudentPassword.addEventListener("input", function () {
+    newStudentPassword.setCustomValidity("");
+});
 
-// Create the student account in SQLite.
+// Create a student account with an initial password.
 createStudentForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
@@ -249,10 +276,26 @@ createStudentForm.addEventListener("submit", async function (event) {
     const name = nameInput.value.trim();
     const email = emailInput.value.trim().toLowerCase();
 
+    // Preserve the password exactly as entered.
+    const password = newStudentPassword.value;
+
+    createStudentFeedback.textContent = "";
+    newStudentPassword.setCustomValidity("");
+
     if (!name) {
         createStudentFeedback.textContent = "Enter a student's name.";
         nameInput.focus();
         return;
+    }
+
+    if (
+        !password.trim() ||
+        password.length < 12 ||
+        new TextEncoder().encode(password).length > 72
+    ) {
+        newStudentPassword.setCustomValidity(
+            "Use at least 12 characters and no more than 72 UTF-8 bytes."
+        );
     }
 
     if (!createStudentForm.reportValidity()) {
@@ -266,10 +309,10 @@ createStudentForm.addEventListener("submit", async function (event) {
         const result = await sendStudentChange(
             "/api/administrator/students",
             "POST",
-            { name, email }
+            { name, email, password }
         );
 
-        // Show the account after the backend confirms it was saved.
+        // Keep only display information in the account list.
         studentAccounts.push({
             id: result.id,
             name,
@@ -295,3 +338,15 @@ createStudentForm.addEventListener("submit", async function (event) {
         setStudentSaving(false);
     }
 });
+
+// Load accounts when the administrator page opens.
+loadStudentAccounts()
+    .then(function () {
+        studentAccountsFeedback.textContent = "";
+    })
+    .catch(function (error) {
+        console.error(error);
+
+        studentAccountsFeedback.textContent =
+            "Unable to load student accounts. Please try refreshing.";
+    });

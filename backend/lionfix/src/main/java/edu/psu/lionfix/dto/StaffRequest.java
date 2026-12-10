@@ -10,7 +10,8 @@ import jakarta.validation.constraints.Size;
 public record StaffRequest(
         @NotBlank @Size(max = 100) String name,
         @NotBlank @Email @Size(max = 254) String email,
-        @NotBlank String department) {
+        @NotBlank String department,
+        @Size(min = 12, max = 72) String password) {
 
     public StaffRequest {
         name = name == null ? "" : name.trim();
@@ -20,5 +21,7 @@ public record StaffRequest(
                 : email.trim().toLowerCase(Locale.ROOT);
 
         department = department == null ? "" : department.trim();
+
+        // Preserve the password exactly as entered, including spaces.
     }
 }

@@ -19,10 +19,15 @@ import triage.RuleBasedClassifier;
 public class DuplicatesService {
 
     private final DuplicatesRepository repository;
+    private final CurrentUserService currentUser;
     private final IClassifier classifier = new RuleBasedClassifier();
 
-    public DuplicatesService(DuplicatesRepository repository) {
+    public DuplicatesService(
+            DuplicatesRepository repository,
+            CurrentUserService currentUser) {
+
         this.repository = repository;
+        this.currentUser = currentUser;
     }
 
     // Carry an operation failure back to the controller.
@@ -113,12 +118,8 @@ public class DuplicatesService {
         );
     }
 
-    // Preserve the temporary administrator identity.
+    // Verify the signed-in administrator and return their account ID.
     private long requireAdministrator() {
-        return repository.findAdministratorId("plutarch@example.com")
-                .orElseThrow(() -> new DuplicateException(
-                        403,
-                        "Administrator account unavailable"
-                ));
+        return currentUser.requireRole("Administrator").id();
     }
 }

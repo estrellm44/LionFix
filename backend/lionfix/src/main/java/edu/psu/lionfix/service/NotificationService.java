@@ -11,13 +11,15 @@ import edu.psu.lionfix.repository.NotificationRepository;
 @Service
 public class NotificationService {
 
-    private static final String STUDENT_EMAIL = "katniss@example.com";
-    private static final String STAFF_EMAIL = "haymitch@example.com";
-
     private final NotificationRepository repository;
+    private final CurrentUserService currentUser;
 
-    public NotificationService(NotificationRepository repository) {
+    public NotificationService(
+            NotificationRepository repository,
+            CurrentUserService currentUser) {
+
         this.repository = repository;
+        this.currentUser = currentUser;
     }
 
     // Carry an operation failure back to the controller.
@@ -36,28 +38,30 @@ public class NotificationService {
     }
 
     public List<Map<String, Object>> getStudentNotifications() {
-        return repository.findNotifications(
-                STUDENT_EMAIL,
-                "Student"
-        );
+        String email = currentUser.requireRole("Student").email();
+
+        return repository.findNotifications(email, "Student");
     }
 
     public List<Map<String, Object>> getStaffNotifications() {
-        return repository.findNotifications(
-                STAFF_EMAIL,
-                "Staff"
-        );
+        String email = currentUser.requireRole("Staff").email();
+
+        return repository.findNotifications(email, "Staff");
     }
 
     public Map<String, String> markStudentNotificationRead(long id) {
-        return markNotificationRead(id, STUDENT_EMAIL, "Student");
+        String email = currentUser.requireRole("Student").email();
+
+        return markNotificationRead(id, email, "Student");
     }
 
     public Map<String, String> markStaffNotificationRead(long id) {
-        return markNotificationRead(id, STAFF_EMAIL, "Staff");
+        String email = currentUser.requireRole("Staff").email();
+
+        return markNotificationRead(id, email, "Staff");
     }
 
-    // Update only a notification belonging to the selected account.
+    // Update only a notification belonging to the signed-in account.
     private Map<String, String> markNotificationRead(
             long id,
             String email,

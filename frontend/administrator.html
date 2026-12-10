@@ -350,6 +350,23 @@
                     </select>
                 </div>
 
+                <div class="form-field">
+                    <label for="new-staff-password">Initial password</label>
+                    <input
+                        type="password"
+                        id="new-staff-password"
+                        name="password"
+                        autocomplete="new-password"
+                        minlength="12"
+                        maxlength="72"
+                        aria-describedby="new-staff-password-help"
+                        required
+                    >
+                    <p id="new-staff-password-help">
+                        Use at least 12 characters. Maximum 72 UTF-8 bytes.
+                    </p>
+                </div>
+
                 <button type="submit">Create staff account</button>
 
                 <p id="create-staff-feedback" role="status"></p>
@@ -444,6 +461,23 @@
                         maxlength="254"
                         required
                     >
+                </div>
+
+                <div class="form-field">
+                    <label for="new-student-password">Initial password</label>
+                    <input
+                        type="password"
+                        id="new-student-password"
+                        name="password"
+                        autocomplete="new-password"
+                        minlength="12"
+                        maxlength="72"
+                        aria-describedby="new-student-password-help"
+                        required
+                    >
+                    <p id="new-student-password-help">
+                        Use at least 12 characters. Maximum 72 UTF-8 bytes.
+                    </p>
                 </div>
 
                 <button type="submit">Create student account</button>

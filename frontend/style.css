@@ -1948,3 +1948,13 @@ summary:focus-visible {
         font-size: 12px;
     }
 }
+
+.header-account [hidden],
+.header-actions > .notifications[hidden] {
+    display: none !important;
+}
+
+#header-user-name {
+    font-size: 14px;
+    font-weight: 700;
+}

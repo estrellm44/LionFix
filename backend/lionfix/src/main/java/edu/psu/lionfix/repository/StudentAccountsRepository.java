@@ -36,18 +36,6 @@ public class StudentAccountsRepository {
         return count != null && count == 1;
     }
 
-    public boolean administratorExists(String email) {
-        Integer count = jdbc.queryForObject("""
-                SELECT COUNT(*)
-                FROM users
-                WHERE email = ?
-                    AND role = 'Administrator'
-                    AND active = 1
-                """, Integer.class, email);
-
-        return count != null && count == 1;
-    }
-
     public List<Long> findAccountIdsByEmail(String email) {
         return jdbc.queryForList("""
                 SELECT id
@@ -56,12 +44,23 @@ public class StudentAccountsRepository {
                 """, Long.class, email);
     }
 
-    public long insertStudent(String name, String email) {
+    // Receive an already encoded password from the service.
+    public long insertStudent(
+            String name,
+            String email,
+            String passwordHash) {
+
         Long id = jdbc.queryForObject("""
-                INSERT INTO users (name, email, role, active)
-                VALUES (?, ?, 'Student', 1)
+                INSERT INTO users (
+                    name,
+                    email,
+                    password_hash,
+                    role,
+                    active
+                )
+                VALUES (?, ?, ?, 'Student', 1)
                 RETURNING id
-                """, Long.class, name, email);
+                """, Long.class, name, email, passwordHash);
 
         if (id == null) {
             throw new IllegalStateException(
@@ -72,6 +71,7 @@ public class StudentAccountsRepository {
         return id;
     }
 
+    // Editing account details preserves the existing password.
     public void updateStudent(long id, String name, String email) {
         jdbc.update("""
                 UPDATE users
