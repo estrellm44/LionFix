@@ -31,7 +31,7 @@ public class StudentRequestsRepository {
     }
 
     // Load the student's reports using the primary report's progress when linked.
-    public List<Map<String, Object>> findReports(String studentEmail) {
+    public List<Map<String, Object>> findReports(long studentId) {
         return jdbc.queryForList("""
                 SELECT
                     report.id,
@@ -57,20 +57,20 @@ public class StudentRequestsRepository {
                     ON student_category.id = report.student_category_id
                 LEFT JOIN categories AS final_category
                     ON final_category.id = report.final_category_id
-                WHERE student.email = ?
+                WHERE student.id = ?
                     AND student.role = 'Student'
                     AND student.active = 1
                 ORDER BY
                     CASE WHEN progress.status = 'Closed' THEN 1 ELSE 0 END,
                     report.created_at DESC,
                     report.id DESC
-                """, studentEmail);
+                """, studentId);
     }
 
     // Preserve ownership while displaying the linked primary report's progress.
     public Optional<Map<String, Object>> findReport(
             long reportId,
-            String studentEmail) {
+            long studentId) {
 
         return jdbc.queryForList("""
                 SELECT
@@ -102,10 +102,10 @@ public class StudentRequestsRepository {
                 LEFT JOIN categories AS final_category
                     ON final_category.id = report.final_category_id
                 WHERE report.id = ?
-                    AND student.email = ?
+                    AND student.id = ?
                     AND student.role = 'Student'
                     AND student.active = 1
-                """, reportId, studentEmail)
+                """, reportId, studentId)
                 .stream()
                 .findFirst();
     }
@@ -165,7 +165,7 @@ public class StudentRequestsRepository {
     // Check report ownership when loading an attachment.
     public Optional<AttachmentData> findAttachment(
             long reportId,
-            String studentEmail) {
+            long studentId) {
 
         return jdbc.query("""
                 SELECT attachment.storage_key, attachment.mime_type
@@ -175,7 +175,7 @@ public class StudentRequestsRepository {
                 JOIN users AS student
                     ON student.id = report.student_id
                 WHERE report.id = ?
-                    AND student.email = ?
+                    AND student.id = ?
                     AND student.role = 'Student'
                     AND student.active = 1
                 """,
@@ -184,7 +184,7 @@ public class StudentRequestsRepository {
                         row.getString("mime_type")
                 ),
                 reportId,
-                studentEmail
+                studentId
         ).stream().findFirst();
     }
 
@@ -192,7 +192,7 @@ public class StudentRequestsRepository {
     public int markInquiryAnswered(
             long reportId,
             long messageId,
-            String studentEmail) {
+            long studentId) {
 
         return jdbc.update("""
                 UPDATE messages
@@ -207,11 +207,11 @@ public class StudentRequestsRepository {
                         JOIN users AS student
                             ON student.id = report.student_id
                         WHERE report.id = messages.issue_report_id
-                            AND student.email = ?
+                            AND student.id = ?
                             AND student.role = 'Student'
                             AND student.active = 1
                     )
-                """, messageId, reportId, studentEmail);
+                """, messageId, reportId, studentId);
     }
 
     public void insertReply(

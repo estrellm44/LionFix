@@ -22,7 +22,7 @@ public class StaffRequestsRepository {
         this.jdbc = jdbc;
     }
 
-    public List<Map<String, Object>> findReports(String staffEmail) {
+    public List<Map<String, Object>> findReports(long staffId) {
         return jdbc.queryForList("""
                 SELECT
                     report.id,
@@ -52,7 +52,7 @@ public class StaffRequestsRepository {
                     ON student_category.id = report.student_category_id
                 LEFT JOIN categories AS final_category
                     ON final_category.id = report.final_category_id
-                WHERE staff_account.email = ?
+                WHERE staff_account.id = ?
                     AND staff_account.role = 'Staff'
                     AND staff_account.active = 1
                     AND report.status <> 'Closed'
@@ -60,12 +60,12 @@ public class StaffRequestsRepository {
                     CASE WHEN report.status = 'Resolved' THEN 1 ELSE 0 END,
                     report.created_at DESC,
                     report.id DESC
-                """, staffEmail);
+                """, staffId);
     }
 
     public Optional<Map<String, Object>> findReport(
             long reportId,
-            String staffEmail) {
+            long staffId) {
 
         return jdbc.queryForList("""
                 SELECT
@@ -100,10 +100,10 @@ public class StaffRequestsRepository {
                 LEFT JOIN categories AS final_category
                     ON final_category.id = report.final_category_id
                 WHERE report.id = ?
-                    AND staff_account.email = ?
+                    AND staff_account.id = ?
                     AND staff_account.role = 'Staff'
                     AND staff_account.active = 1
-                """, reportId, staffEmail)
+                """, reportId, staffId)
                 .stream()
                 .findFirst();
     }
@@ -117,7 +117,7 @@ public class StaffRequestsRepository {
     // Verify the current assignment before changing status or posting a message.
     public Optional<AssignedReport> findAssignedReport(
             long reportId,
-            String staffEmail) {
+            long staffId) {
 
         return jdbc.query("""
                 SELECT
@@ -133,7 +133,7 @@ public class StaffRequestsRepository {
                 JOIN users AS staff_account
                     ON staff_account.id = staff.user_id
                 WHERE report.id = ?
-                    AND staff_account.email = ?
+                    AND staff_account.id = ?
                     AND staff_account.role = 'Staff'
                     AND staff_account.active = 1
                 """,
@@ -143,7 +143,7 @@ public class StaffRequestsRepository {
                         row.getString("status")
                 ),
                 reportId,
-                staffEmail
+                staffId
         ).stream().findFirst();
     }
 
@@ -200,7 +200,7 @@ public class StaffRequestsRepository {
 
     public Optional<AttachmentData> findAttachment(
             long reportId,
-            String staffEmail) {
+            long staffId) {
 
         return jdbc.query("""
                 SELECT attachment.storage_key, attachment.mime_type
@@ -215,7 +215,7 @@ public class StaffRequestsRepository {
                 JOIN users AS staff_account
                     ON staff_account.id = staff.user_id
                 WHERE report.id = ?
-                    AND staff_account.email = ?
+                    AND staff_account.id = ?
                     AND staff_account.role = 'Staff'
                     AND staff_account.active = 1
                 """,
@@ -224,7 +224,7 @@ public class StaffRequestsRepository {
                         row.getString("mime_type")
                 ),
                 reportId,
-                staffEmail
+                staffId
         ).stream().findFirst();
     }
 

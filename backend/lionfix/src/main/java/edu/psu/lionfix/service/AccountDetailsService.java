@@ -2,7 +2,6 @@ package edu.psu.lionfix.service;
 
 import java.util.Locale;
 
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -52,11 +51,7 @@ public class AccountDetailsService implements UserDetailsService {
             );
         };
 
-        return User.withUsername(account.email())
-                .password(account.passwordHash())
-                .roles(role)
-                .disabled(!account.active())
-                .build();
+        return new AccountPrincipal(account, "ROLE_" + role);
     }
 }
 
