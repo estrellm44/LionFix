@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import edu.psu.lionfix.dto.AssignmentRequest;
 import edu.psu.lionfix.repository.AssignmentRepository;
+import edu.psu.lionfix.repository.ClassificationHistoryRepository;
 import edu.psu.lionfix.repository.StatusHistoryRepository;
 
 import assignment.AssignmentDecision;
@@ -23,16 +24,19 @@ public class AssignmentService {
     private final AssignmentRepository repository;
     private final CurrentUserService currentUser;
     private final StatusHistoryRepository statusHistory;
+    private final ClassificationHistoryRepository classificationHistory;
 
     public AssignmentService(
-        AssignmentRepository repository,
-        CurrentUserService currentUser,
-        StatusHistoryRepository statusHistory) {
+            AssignmentRepository repository,
+            CurrentUserService currentUser,
+            StatusHistoryRepository statusHistory,
+            ClassificationHistoryRepository classificationHistory) {
 
-    this.repository = repository;
-    this.currentUser = currentUser;
-    this.statusHistory = statusHistory;
-}
+        this.repository = repository;
+        this.currentUser = currentUser;
+        this.statusHistory = statusHistory;
+        this.classificationHistory = classificationHistory;
+    }
 
     public record AssignmentResult(String status, String message) {
     }
@@ -52,7 +56,7 @@ public class AssignmentService {
         }
     }
 
-    // All writes succeed together or roll back together.
+    // Save classification, history, assignment, and notifications together.
     @Transactional
     public AssignmentResult assignReport(
             long reportId,
@@ -68,7 +72,7 @@ public class AssignmentService {
                                 "Request not found"
                         ));
 
-        // A confirmed duplicate must be managed through its primary report.
+        // Confirmed duplicates are managed through their primary report.
         Long primaryReportId = repository
                 .findConfirmedPrimaryId(reportId)
                 .orElse(null);
@@ -164,14 +168,6 @@ public class AssignmentService {
                 report.status()
         );
 
-        System.out.printf(
-                "Assignment: report=%d, oldStatus=[%s], newStatus=[%s], updated=%d%n",
-                reportId,
-                report.status(),
-                decision.newStatus().displayName(),
-                updated
-        );
-
         if (updated != 1) {
             throw new AssignmentException(
                     409,
@@ -179,7 +175,13 @@ public class AssignmentService {
             );
         }
 
-        // Record actual transitions; saving Pending again adds no history.
+        // Capture actual saved values, including previously preserved choices.
+        classificationHistory.recordDecision(
+                reportId,
+                administratorId
+        );
+
+        // Saving Pending again does not create a status transition.
         if (currentStatus != decision.newStatus()) {
             statusHistory.recordChange(
                     reportId,
@@ -197,7 +199,6 @@ public class AssignmentService {
                     administratorId
             );
 
-            // Notify the report owner and the assigned staff member.
             for (Notification notification :
                     NotificationMessages.reportAssigned(
                             report.studentId(),

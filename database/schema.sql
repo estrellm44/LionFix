@@ -345,3 +345,21 @@ CREATE TABLE IF NOT EXISTS status_history (
         previous_status IS NULL OR previous_status <> new_status
     )
 );
+
+-- Preserve administrator classification decisions.
+CREATE TABLE IF NOT EXISTS classification_history (
+    id INTEGER PRIMARY KEY,
+    issue_report_id INTEGER NOT NULL,
+    category_id INTEGER,
+    priority TEXT,
+    department_id INTEGER,
+    reviewed_by INTEGER NOT NULL,
+    reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (issue_report_id) REFERENCES issue_reports(id),
+    FOREIGN KEY (category_id) REFERENCES categories(id),
+    FOREIGN KEY (department_id) REFERENCES departments(id),
+    FOREIGN KEY (reviewed_by) REFERENCES users(id),
+
+    CHECK (priority IN ('Low', 'Medium', 'High'))
+);
