@@ -33,8 +33,12 @@ public class CurrentUserService {
             );
         }
 
+        if (!(authentication.getPrincipal() instanceof AccountPrincipal principal)) {
+            throw new AccessDeniedException("Sign in again to continue.");
+        }
+
         UserAccountsRepository.Account account =
-                repository.findByEmail(authentication.getName())
+                repository.findById(principal.accountId())
                         .orElseThrow(() -> new AccessDeniedException(
                                 "Account unavailable."
                         ));
@@ -43,6 +47,10 @@ public class CurrentUserService {
             throw new AccessDeniedException(
                     "This account is inactive."
             );
+        }
+
+        if (!account.role().equals(principal.role())) {
+            throw new AccessDeniedException("Sign in again to continue.");
         }
 
         return account;

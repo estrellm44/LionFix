@@ -18,7 +18,7 @@ public class NotificationRepository {
 
     // Find notifications belonging to one active account and role.
     public List<Map<String, Object>> findNotifications(
-            String email,
+            long accountId,
             String role) {
 
         return jdbc.queryForList("""
@@ -37,19 +37,19 @@ public class NotificationRepository {
                 FROM notifications AS notification
                 JOIN users AS recipient
                     ON recipient.id = notification.recipient_id
-                WHERE recipient.email = ?
+                WHERE recipient.id = ?
                     AND recipient.role = ?
                     AND recipient.active = 1
                 ORDER BY
                     notification.created_at DESC,
                     notification.id DESC
-                """, email, role);
+                """, accountId, role);
     }
 
     // Preserve the original read time if the notification is already read.
     public int markNotificationRead(
             long notificationId,
-            String email,
+            long accountId,
             String role) {
 
         return jdbc.update("""
@@ -59,10 +59,10 @@ public class NotificationRepository {
                     AND recipient_id IN (
                         SELECT id
                         FROM users
-                        WHERE email = ?
+                        WHERE id = ?
                             AND role = ?
                             AND active = 1
                     )
-                """, notificationId, email, role);
+                """, notificationId, accountId, role);
     }
 }

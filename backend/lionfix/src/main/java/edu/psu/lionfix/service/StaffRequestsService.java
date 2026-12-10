@@ -64,9 +64,9 @@ public class StaffRequestsService {
 
     // Load only reports assigned to the signed-in staff member.
     public List<Map<String, Object>> getReports() {
-        String staffEmail = currentUser.requireRole("Staff").email();
+        long staffId = currentUser.requireRole("Staff").id();
 
-        List<Map<String, Object>> reports = repository.findReports(staffEmail);
+        List<Map<String, Object>> reports = repository.findReports(staffId);
         for (Map<String, Object> report : reports) {
             Number waiting = (Number) report.get("waitingForStudent");
             report.put("waitingForStudent", waiting.intValue() != 0);
@@ -82,11 +82,11 @@ public class StaffRequestsService {
     }
 
     public Map<String, Object> getReport(long reportId) {
-        String staffEmail = currentUser.requireRole("Staff").email();
+        long staffId = currentUser.requireRole("Staff").id();
 
         // Check assignment before loading messages or attachment information.
         Map<String, Object> report =
-                repository.findReport(reportId, staffEmail)
+                repository.findReport(reportId, staffId)
                         .orElseThrow(() -> reportAccessFailure(reportId));
 
         List<Map<String, Object>> messages =
@@ -123,13 +123,13 @@ public class StaffRequestsService {
 
     // Check assignment before checking whether a photo exists.
     public AttachmentFile getAttachment(long reportId) {
-        String staffEmail = currentUser.requireRole("Staff").email();
+        long staffId = currentUser.requireRole("Staff").id();
 
-        repository.findReport(reportId, staffEmail)
+        repository.findReport(reportId, staffId)
                 .orElseThrow(() -> reportAccessFailure(reportId));
 
         StaffRequestsRepository.AttachmentData attachment =
-                repository.findAttachment(reportId, staffEmail)
+                repository.findAttachment(reportId, staffId)
                         .orElseThrow(() -> new StaffRequestException(
                                 404,
                                 "Photo not found"
@@ -305,9 +305,9 @@ public class StaffRequestsService {
     private StaffRequestsRepository.AssignedReport requireAssignedReport(
             long reportId) {
 
-        String staffEmail = currentUser.requireRole("Staff").email();
+        long staffId = currentUser.requireRole("Staff").id();
 
-        return repository.findAssignedReport(reportId, staffEmail)
+        return repository.findAssignedReport(reportId, staffId)
                 .orElseThrow(() -> reportAccessFailure(reportId));
     }
 

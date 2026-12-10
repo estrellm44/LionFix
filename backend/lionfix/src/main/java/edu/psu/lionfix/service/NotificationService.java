@@ -38,36 +38,36 @@ public class NotificationService {
     }
 
     public List<Map<String, Object>> getStudentNotifications() {
-        String email = currentUser.requireRole("Student").email();
+        long accountId = currentUser.requireRole("Student").id();
 
-        return repository.findNotifications(email, "Student");
+        return repository.findNotifications(accountId, "Student");
     }
 
     public List<Map<String, Object>> getStaffNotifications() {
-        String email = currentUser.requireRole("Staff").email();
+        long accountId = currentUser.requireRole("Staff").id();
 
-        return repository.findNotifications(email, "Staff");
+        return repository.findNotifications(accountId, "Staff");
     }
 
     public Map<String, String> markStudentNotificationRead(long id) {
-        String email = currentUser.requireRole("Student").email();
+        long accountId = currentUser.requireRole("Student").id();
 
-        return markNotificationRead(id, email, "Student");
+        return markNotificationRead(id, accountId, "Student");
     }
 
     public Map<String, String> markStaffNotificationRead(long id) {
-        String email = currentUser.requireRole("Staff").email();
+        long accountId = currentUser.requireRole("Staff").id();
 
-        return markNotificationRead(id, email, "Staff");
+        return markNotificationRead(id, accountId, "Staff");
     }
 
     // Update only a notification belonging to the signed-in account.
     private Map<String, String> markNotificationRead(
             long id,
-            String email,
+            long accountId,
             String role) {
 
-        int updated = repository.markNotificationRead(id, email, role);
+        int updated = repository.markNotificationRead(id, accountId, role);
 
         if (updated != 1) {
             throw new NotificationException(

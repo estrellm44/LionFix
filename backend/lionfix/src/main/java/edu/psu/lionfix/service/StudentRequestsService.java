@@ -56,17 +56,17 @@ public class StudentRequestsService {
 
     // Load only the signed-in student's reports.
     public List<Map<String, Object>> getReports() {
-        String studentEmail = currentUser.requireRole("Student").email();
+        long studentId = currentUser.requireRole("Student").id();
 
-        return repository.findReports(studentEmail);
+        return repository.findReports(studentId);
     }
 
     public Map<String, Object> getReport(long reportId) {
-        String studentEmail = currentUser.requireRole("Student").email();
+        long studentId = currentUser.requireRole("Student").id();
 
         // Check ownership before loading messages or attachment information.
         Map<String, Object> report =
-                requireOwnedReport(reportId, studentEmail);
+                requireOwnedReport(reportId, studentId);
 
         List<Map<String, Object>> messages =
                 repository.findMessages(reportId);
@@ -102,12 +102,12 @@ public class StudentRequestsService {
 
     // Check report access before checking whether a photo exists.
     public AttachmentFile getAttachment(long reportId) {
-        String studentEmail = currentUser.requireRole("Student").email();
+        long studentId = currentUser.requireRole("Student").id();
 
-        requireOwnedReport(reportId, studentEmail);
+        requireOwnedReport(reportId, studentId);
 
         StudentRequestsRepository.AttachmentData attachment =
-                repository.findAttachment(reportId, studentEmail)
+                repository.findAttachment(reportId, studentId)
                         .orElseThrow(() -> new StudentRequestException(
                                 404,
                                 "Photo not found"
@@ -134,10 +134,10 @@ public class StudentRequestsService {
             long messageId,
             ReplyRequest input) {
 
-        String studentEmail = currentUser.requireRole("Student").email();
+        long studentId = currentUser.requireRole("Student").id();
 
         // Reject access to another student's report before any changes.
-        requireOwnedReport(reportId, studentEmail);
+        requireOwnedReport(reportId, studentId);
 
         String replyText = input.text() == null
                 ? ""
@@ -154,7 +154,7 @@ public class StudentRequestsService {
         int updated = repository.markInquiryAnswered(
                 reportId,
                 messageId,
-                studentEmail
+                studentId
         );
 
         if (updated != 1) {
@@ -180,9 +180,9 @@ public class StudentRequestsService {
     // Return report details only when the signed-in student owns the report.
     private Map<String, Object> requireOwnedReport(
             long reportId,
-            String studentEmail) {
+            long studentId) {
 
-        return repository.findReport(reportId, studentEmail)
+        return repository.findReport(reportId, studentId)
                 .orElseThrow(() -> reportAccessFailure(reportId));
     }
 
