@@ -344,6 +344,30 @@ function openReportReview(selectedRequest) {
 
     const recommendation = selectedRequest.aiRecommendation;
 
+    // SQLite returns the flag as 0 or 1.
+    const needsManualReview =
+        Number(selectedRequest.classifierNeedsReview) === 1 ||
+        !recommendation;
+
+        let manualReviewNotice =
+        document.getElementById("review-manual-classification");
+
+    if (!manualReviewNotice) {
+        manualReviewNotice = document.createElement("p");
+        manualReviewNotice.id = "review-manual-classification";
+        manualReviewNotice.setAttribute("role", "status");
+
+        document.getElementById("review-ai-category")
+            .closest(".ai-recommendations")
+            .prepend(manualReviewNotice);
+    }
+
+    manualReviewNotice.textContent =
+        "Needs manual review: no reliable recommendation is available. " +
+        "Choose the category, priority, and department.";
+
+    manualReviewNotice.hidden = !needsManualReview;
+    
     document.getElementById("review-ai-category").textContent =
         recommendation?.category || "No recommendation available";
 

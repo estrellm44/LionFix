@@ -199,53 +199,62 @@ public class SubmitReportService {
         }
     }
 
-    // Save advice without changing the student's report classification.
-    private void saveRecommendation(long reportId, NewReport report) {
-        Recommendation recommendation;
-
-        try {
-            recommendation = classifier.classify(new Issue(
-                    reportId,
-                    report.description(),
-                    report.comments(),
-                    report.building(),
-                    report.category(),
-                    IssueStatus.SUBMITTED,
-                    Instant.now()
-            ));
-        } catch (RuntimeException exception) {
-            System.getLogger(SubmitReportService.class.getName()).log(
-                    System.Logger.Level.WARNING,
-                    "Classification failed for report " + reportId,
-                    exception
-            );
-
-            return;
-        }
-
-        if (recommendation.needsReview()) {
-            return;
-        }
-
-        Long categoryId = repository
-                .findCategoryId(recommendation.category())
-                .orElse(null);
-
-        if (categoryId == null) {
-            return;
-        }
-
-        Long departmentId = repository
-                .findDepartmentId(recommendation.department())
-                .orElse(null);
-
-        repository.insertRecommendation(
-                reportId,
-                categoryId,
-                departmentId,
-                recommendation
-        );
-    }
+        // Save advisory classification without changing the student's choice.
+        private void saveRecommendation(long reportId, NewReport report) {
+                Recommendation recommendation;
+        
+                try {
+                    recommendation = classifier.classify(new Issue(
+                            reportId,
+                            report.description(),
+                            report.comments(),
+                            report.building(),
+                            report.category(),
+                            IssueStatus.SUBMITTED,
+                            Instant.now()
+                    ));
+                } catch (RuntimeException exception) {
+                    System.getLogger(SubmitReportService.class.getName()).log(
+                            System.Logger.Level.WARNING,
+                            "Classification failed for report " + reportId,
+                            exception
+                    );
+        
+                    // The report keeps its default manual-review flag.
+                    return;
+                }
+        
+                if (recommendation == null || recommendation.needsReview()) {
+                    return;
+                }
+        
+                Long categoryId = repository
+                        .findCategoryId(recommendation.category())
+                        .orElse(null);
+        
+                if (categoryId == null) {
+                    return;
+                }
+        
+                Long departmentId = repository
+                        .findDepartmentId(recommendation.department())
+                        .orElse(null);
+        
+                if (departmentId == null
+                        || !List.of("Low", "Medium", "High")
+                                .contains(recommendation.priority())) {
+                    return;
+                }
+        
+                repository.insertRecommendation(
+                        reportId,
+                        categoryId,
+                        departmentId,
+                        recommendation
+                );
+        
+                repository.markRecommendationAvailable(reportId);
+            }
 
     // Reuse the existing detector and the report's stored creation time.
     private void saveDuplicateCandidates(long reportId) {

@@ -36,6 +36,7 @@ public class AdminRequestsRepository {
                 SELECT
                     report.id,
                     report.description,
+                    report.classifier_needs_review AS classifierNeedsReview,
                     student_category.name AS studentCategory,
                     final_category.name AS finalCategory,
                     COALESCE(

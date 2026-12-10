@@ -80,7 +80,7 @@ CREATE TABLE IF NOT EXISTS issue_reports (
     observed_at TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M', 'now')),
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M', 'now')),
-    
+
     -- Preserve the student's choice separately from the final decision.
     student_category_id INTEGER NOT NULL,
     final_category_id INTEGER,
@@ -101,13 +101,15 @@ CREATE TABLE IF NOT EXISTS issue_reports (
     department_id INTEGER,
     resolution_note TEXT,
 
+    classifier_needs_review INTEGER NOT NULL DEFAULT 1
+        CHECK (classifier_needs_review IN (0, 1)),
+
     FOREIGN KEY (student_id) REFERENCES users(id),
     FOREIGN KEY (location_id) REFERENCES locations(id),
     FOREIGN KEY (student_category_id) REFERENCES categories(id),
     FOREIGN KEY (final_category_id) REFERENCES categories(id),
     FOREIGN KEY (department_id) REFERENCES departments(id)
 );
-
 
 -- Record current and previous staff assignments.
 CREATE TABLE IF NOT EXISTS assignments (
@@ -363,3 +365,4 @@ CREATE TABLE IF NOT EXISTS classification_history (
 
     CHECK (priority IN ('Low', 'Medium', 'High'))
 );
+

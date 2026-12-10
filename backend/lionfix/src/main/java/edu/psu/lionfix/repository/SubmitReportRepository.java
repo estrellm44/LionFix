@@ -254,4 +254,19 @@ public class SubmitReportRepository {
                 candidate.similarity()
         );
     }
+
+    // Clear the flag only after a usable recommendation is saved.
+    public void markRecommendationAvailable(long reportId) {
+        int updated = jdbc.update("""
+                UPDATE issue_reports
+                SET classifier_needs_review = 0
+                WHERE id = ?
+                """, reportId);
+
+        if (updated != 1) {
+            throw new IllegalStateException(
+                    "The report's classification review flag could not be updated."
+            );
+        }
+    }
 }
