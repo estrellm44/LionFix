@@ -768,8 +768,12 @@ async function loadDuplicateCandidates(requestId) {
                     saving = false;
                     displayDecision();
 
-                    // Linking changes which reports count in analytics.
-                    loadAnalytics();
+                    if (body.decision === "Confirmed") {
+                        const queueFeedback = document.getElementById("administrator-queue-feedback");
+                        queueFeedback.textContent = body.message;
+                        queueFeedback.hidden = false;
+                        await loadAdministratorIssues();
+                    }
                 } catch (error) {
                     console.error(error);
                     saving = false;

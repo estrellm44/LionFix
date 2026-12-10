@@ -110,6 +110,14 @@ async function loadRequests() {
         // The backend already sorts closed reports last and newest first.
         requests = await response.json();
 
+        const submittedId = new URLSearchParams(window.location.search).get("submitted");
+        if (requests.some(request => String(request.id) === submittedId)) {
+            const link = document.getElementById("submitted-report-link");
+            link.href = "request-details.html?id=" + encodeURIComponent(submittedId);
+            link.textContent = "View report LF-" + submittedId;
+            document.getElementById("submission-confirmation").hidden = false;
+        }
+
         emptyMessage.textContent = "No submitted requests";
         displayRequests();
     } catch (error) {

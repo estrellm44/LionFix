@@ -117,6 +117,7 @@ public class DuplicatesRepository {
                         WHEN 'Confirmed' THEN 1
                         ELSE 2
                     END,
+                    duplicate.similarity DESC,
                     duplicate.id DESC
                 """, reportId, reportId, reportId);
     }

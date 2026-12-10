@@ -2,6 +2,7 @@ package edu.psu.lionfix.service;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -15,6 +16,7 @@ import edu.psu.lionfix.repository.StatusHistoryRepository;
 
 import notification.Notification;
 import notification.NotificationMessages;
+import sla.ResponseSla;
 import workflow.Actor;
 import workflow.IssueStatus;
 import workflow.Role;
@@ -64,7 +66,19 @@ public class StaffRequestsService {
     public List<Map<String, Object>> getReports() {
         String staffEmail = currentUser.requireRole("Staff").email();
 
-        return repository.findReports(staffEmail);
+        List<Map<String, Object>> reports = repository.findReports(staffEmail);
+        for (Map<String, Object> report : reports) {
+            Number waiting = (Number) report.get("waitingForStudent");
+            report.put("waitingForStudent", waiting.intValue() != 0);
+
+            Number submitted = (Number) report.remove("submittedAtForSla");
+            String priority = (String) report.get("priority");
+            if (submitted != null && priority != null) {
+                report.put("responseDueAt", ResponseSla.deadline(
+                        Instant.ofEpochSecond(submitted.longValue()), priority).toString());
+            }
+        }
+        return reports;
     }
 
     public Map<String, Object> getReport(long reportId) {

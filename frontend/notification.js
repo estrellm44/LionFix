@@ -33,6 +33,7 @@ const unreadDot =
     document.getElementById("notifications-unread-dot");
 
 let notifications = [];
+let unreadSignature;
 
 // Update the unread dot and the bell's accessible description.
 function updateUnreadIndicator() {
@@ -58,118 +59,122 @@ function setNotificationsOpen(isOpen) {
 
 // Build links using the notifications returned by the backend.
 function displayNotifications() {
-    notificationsList.replaceChildren();
-
     // Display only notifications that have not been read.
     const unreadNotifications = notifications.filter(function (notification) {
         return !notification.readAt;
     });
+    const signature = JSON.stringify(unreadNotifications);
+    const previousFocus = notificationsList.contains(document.activeElement)
+        ? document.activeElement.dataset.notificationId
+        : null;
 
-    unreadNotifications.forEach(function (notification) {
-        const item = document.createElement("li");
-        const link = document.createElement("a");
-
-        link.href =
-            notificationDetailsPage + "?id=" +
-            encodeURIComponent(notification.requestId);
-
-        link.textContent = notification.text;
-        link.dataset.unread = String(!notification.readAt);
-
-        let saving = false;
-
-        // Save read status before following the notification link.
-        link.addEventListener("click", async function (event) {
-            // Preserve browser behavior for opening links in another tab.
-            if (
-                event.ctrlKey ||
-                event.metaKey ||
-                event.shiftKey ||
-                event.altKey
-            ) {
-                return;
-            }
-
-            event.preventDefault();
-
-            if (saving) {
-                return;
-            }
-
-            if (notification.readAt) {
-                window.location.href = link.href;
-                return;
-            }
-
-            saving = true;
-            notificationsEmpty.hidden = true;
-
-            try {
-                // Get a fresh security token for the current session.
-                const tokenResponse = await fetch("/api/auth/csrf", {
-                    cache: "no-store"
-                });
-
-                if (!tokenResponse.ok) {
-                    throw new Error("Unable to load the security token.");
-                }
-
-                const csrf = await tokenResponse.json();
-
-                // Mark the notification as read using the security token.
-                const response = await fetch(
-                    `${notificationsEndpoint}/${encodeURIComponent(notification.id)}/read`,
-                    {
-                        method: "PATCH",
-                        headers: {
-                            [csrf.headerName]: csrf.token
-                        }
-                    }
-                );
-
-                if (!response.ok) {
-                    throw new Error("Unable to mark notification as read.");
-                }
-
-                notification.readAt = new Date().toISOString();
-
-                // Remove the read notification and refresh the unread dot.
-                displayNotifications();
-
-                window.location.href = link.href;
-            } catch (error) {
-                console.error(error);
-
-                notificationsEmpty.textContent =
-                    "Unable to update this notification. Please try again.";
-                notificationsEmpty.hidden = false;
-            } finally {
-                saving = false;
-            }
-        });
-
-        item.appendChild(link);
-        notificationsList.appendChild(item);
-    });
+    if (signature !== unreadSignature) {
+        notificationsList.replaceChildren();
+        unreadSignature = signature;
+        unreadNotifications.forEach(renderNotification);
+        if (previousFocus) {
+            const link = Array.from(notificationsList.querySelectorAll("a"))
+                .find(item => item.dataset.notificationId === previousFocus);
+            (link || notificationsButton).focus();
+        }
+    }
 
     notificationsEmpty.textContent = "No unread notifications.";
     notificationsEmpty.hidden = unreadNotifications.length > 0;
     notificationsList.hidden = unreadNotifications.length === 0;
-
     updateUnreadIndicator();
+}
+
+function renderNotification(notification) {
+    const item = document.createElement("li");
+    const link = document.createElement("a");
+
+    link.href =
+        notificationDetailsPage + "?id=" +
+        encodeURIComponent(notification.requestId);
+
+    link.textContent = notification.text;
+    link.dataset.unread = String(!notification.readAt);
+    link.dataset.notificationId = String(notification.id);
+
+    let saving = false;
+
+    // Save read status before following the notification link.
+    link.addEventListener("click", async function (event) {
+        // Preserve browser behavior for opening links in another tab.
+        if (
+            event.ctrlKey ||
+            event.metaKey ||
+            event.shiftKey ||
+            event.altKey
+        ) {
+            return;
+        }
+
+        event.preventDefault();
+
+        if (saving) {
+            return;
+        }
+
+        if (notification.readAt) {
+            window.location.href = link.href;
+            return;
+        }
+
+        saving = true;
+        notificationsEmpty.hidden = true;
+
+        try {
+            // Get a fresh security token for the current session.
+            const tokenResponse = await fetch("/api/auth/csrf", {
+                cache: "no-store",
+                signal: AbortSignal.timeout(4000)
+            });
+
+            if (!tokenResponse.ok) {
+                throw new Error("Unable to load the security token.");
+            }
+
+            const csrf = await tokenResponse.json();
+
+            // Mark the notification as read using the security token.
+            const response = await fetch(
+                `${notificationsEndpoint}/${encodeURIComponent(notification.id)}/read`,
+                {
+                    method: "PATCH",
+                    signal: AbortSignal.timeout(4000),
+                    headers: {
+                        [csrf.headerName]: csrf.token
+                    }
+                }
+            );
+
+            if (!response.ok) {
+                throw new Error("Unable to mark notification as read.");
+            }
+
+            notification.readAt = new Date().toISOString();
+
+            // Remove the read notification and refresh the unread dot.
+            displayNotifications();
+        } catch (error) {
+            console.warn("Unable to mark the notification as read.", error);
+        } finally {
+            window.location.assign(link.href);
+        }
+    });
+
+    item.appendChild(link);
+    notificationsList.appendChild(item);
 }
 
 // Load notifications for the current student or staff page.
 async function loadNotifications() {
-    if (!isStudentPage && !isStaffPage) {
-        // Administrator notifications are not connected yet.
-        displayNotifications();
-        return;
-    }
-
     try {
         const response = await fetch(notificationsEndpoint, {
-            cache: "no-store"
+            cache: "no-store",
+            signal: AbortSignal.timeout(8000)
         });
 
         if (!response.ok) {
@@ -196,7 +201,7 @@ notificationsButton.addEventListener("click", function () {
     setNotificationsOpen(opening);
 
     if (opening) {
-        loadNotifications();
+        refreshNotifications();
     }
 });
 
@@ -217,9 +222,6 @@ document.addEventListener("keydown", function (event) {
         notificationsButton.focus();
     }
 });
-
-// Load notifications when the page opens.
-loadNotifications();
 
 // Refresh automatically while a student or staff page is visible.
 let refreshingNotifications = false;
@@ -244,6 +246,7 @@ async function refreshNotifications() {
 
 // Poll every three seconds to leave time for the backend response.
 if (isStudentPage || isStaffPage) {
+    refreshNotifications();
     window.setInterval(refreshNotifications, 3000);
 
     // Refresh immediately when the user returns to this browser tab.
@@ -252,4 +255,6 @@ if (isStudentPage || isStaffPage) {
             refreshNotifications();
         }
     });
+} else {
+    notificationsButton.hidden = true;
 }

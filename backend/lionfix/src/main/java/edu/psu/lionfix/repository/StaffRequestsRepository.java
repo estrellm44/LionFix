@@ -37,7 +37,20 @@ public class StaffRequestsRepository {
                     report.priority,
                     report.status,
                     report.created_at AS createdTime,
-                    assignment.staff_user_id AS assignedStaffId
+                    assignment.staff_user_id AS assignedStaffId,
+                    EXISTS (
+                        SELECT 1
+                        FROM messages
+                        WHERE issue_report_id = report.id AND needs_reply = 1
+                    ) AS waitingForStudent,
+                    CASE WHEN report.status = 'Assigned' THEN COALESCE(
+                        (SELECT MIN(unixepoch(changed_at))
+                         FROM status_history
+                         WHERE issue_report_id = report.id
+                             AND new_status = 'Submitted'
+                             AND previous_status IS NULL),
+                        unixepoch(report.created_at)
+                    ) END AS submittedAtForSla
                 FROM issue_reports AS report
                 JOIN assignments AS assignment
                     ON assignment.issue_report_id = report.id

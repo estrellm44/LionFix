@@ -288,6 +288,7 @@ form.addEventListener("submit", async function (event) {
 
     submitButton.disabled = true;
     submitButton.textContent = "Submitting...";
+    let navigating = false;
 
     try {
         const tokenResponse = await fetch("/api/auth/csrf", {
@@ -359,7 +360,12 @@ form.addEventListener("submit", async function (event) {
             );
         }
 
-        window.location.href = "index.html";
+        if (!Number.isSafeInteger(result?.id) || result.id < 1) {
+            throw new Error("The server did not return a tracking ID. Check your dashboard before submitting again.");
+        }
+
+        window.location.assign("index.html?submitted=" + result.id);
+        navigating = true;
     } catch (error) {
         console.error(error);
 
@@ -367,8 +373,10 @@ form.addEventListener("submit", async function (event) {
             error.message ||
             "Your report could not be saved. Please try again.";
     } finally {
-        submitButton.disabled = false;
-        submitButton.textContent = originalSubmitText;
+        if (!navigating) {
+            submitButton.disabled = false;
+            submitButton.textContent = originalSubmitText;
+        }
     }
 });
 
