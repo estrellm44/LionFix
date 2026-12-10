@@ -27,7 +27,7 @@
         <header class="student-intro">
             <p class="heading-label">Student portal</p>
 
-            <p id="greeting"></p>
+            <h1 id="greeting"></h1>
 
             <div class="student-intro-row">
                 <p>View submitted issues, follow updates, or report a new campus concern.</p>
@@ -43,11 +43,25 @@
             Report submitted. <a id="submitted-report-link"></a>
         </p>
 
-        <section class="issue-details-card submitted-issues">
-            <h2>My Submitted Issues</h2>
-            <p>Select an issue to view progress</p>
+        <dl class="request-summary" id="student-summary" hidden>
+            <div><dt>Submitted reports</dt><dd id="student-total"></dd></div>
+            <div><dt>Active</dt><dd id="student-active"></dd></div>
+            <div><dt>Resolved or closed</dt><dd id="student-completed"></dd></div>
+        </dl>
 
-            <p id="requests-empty">No submitted requests</p>
+        <section class="issue-details-card submitted-issues" aria-labelledby="student-requests-heading">
+            <h2 id="student-requests-heading">My reports</h2>
+            <div class="queue-toolbar" id="student-filter-bar" hidden>
+                <label for="student-filter">Status</label>
+                <select id="student-filter">
+                    <option value="all">All reports</option>
+                    <option value="active">Active</option>
+                    <option value="completed">Resolved or closed</option>
+                </select>
+                <span id="student-filter-count" role="status"></span>
+            </div>
+
+            <p id="requests-empty" role="status">Loading your reports…</p>
 
             <ul id="requests-list" hidden></ul>
 

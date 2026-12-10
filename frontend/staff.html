@@ -24,7 +24,7 @@
         <a href="administrator.html">Administrator</a>
     </nav>
 
-    <main class="student-page">
+    <main class="student-page staff-page">
         <header class="student-intro">
             <p class="heading-label">Staff portal</p>
 
@@ -53,7 +53,17 @@
                 <p id="staff-active-count"></p>
             </header>
 
-            <div class="staff-table-wrap">
+            <div class="queue-toolbar" id="staff-filter-bar" hidden>
+                <label for="staff-filter">Show</label>
+                <select id="staff-filter">
+                    <option value="all">All assigned reports</option>
+                    <option value="active">Active work</option>
+                    <option value="waiting">Waiting for student</option>
+                    <option value="resolved">Awaiting closure</option>
+                </select>
+                <span id="staff-filter-count" role="status"></span>
+            </div>
+            <div class="staff-table-wrap" role="region" aria-label="Assigned reports table" tabindex="0">
                 <table class="staff-table" aria-labelledby="assigned-heading">
                     <thead>
                         <tr>

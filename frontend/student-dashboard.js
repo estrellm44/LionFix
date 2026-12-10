@@ -22,15 +22,28 @@ const pagination = document.getElementById("requests-pagination");
 const previousButton = document.getElementById("previous-page");
 const nextButton = document.getElementById("next-page");
 const pageNumber = document.getElementById("page-number");
+const requestFilter = document.getElementById("student-filter");
+const filterCount = document.getElementById("student-filter-count");
 
 const requestsPerPage = 4;
 let currentPage = 1;
+
+function isCompleted(request) {
+    return request.status === "Resolved" || request.status === "Closed";
+}
 
 // Display the requests for the current page.
 function displayRequests() {
     requestsList.replaceChildren();
 
-    if (requests.length === 0) {
+    const selected = requestFilter.value;
+    const visible = requests.filter(request => selected === "all" ||
+        isCompleted(request) === (selected === "completed"));
+    filterCount.textContent = `${visible.length} of ${requests.length} reports`;
+    if (visible.length === 0) {
+        emptyMessage.textContent = requests.length === 0
+            ? "No reports yet. Report an issue to start tracking it here."
+            : "No reports match this status.";
         emptyMessage.hidden = false;
         requestsList.hidden = true;
         pagination.hidden = true;
@@ -40,9 +53,9 @@ function displayRequests() {
     emptyMessage.hidden = true;
     requestsList.hidden = false;
 
-    const totalPages = Math.ceil(requests.length / requestsPerPage);
+    const totalPages = Math.ceil(visible.length / requestsPerPage);
     const startIndex = (currentPage - 1) * requestsPerPage;
-    const pageRequests = requests.slice(
+    const pageRequests = visible.slice(
         startIndex,
         startIndex + requestsPerPage
     );
@@ -82,6 +95,7 @@ function displayRequests() {
         const detailsLink = document.createElement("a");
         detailsLink.href = "request-details.html?id=" + request.id;
         detailsLink.textContent = "View details";
+        detailsLink.setAttribute("aria-label", `View details for report LF-${request.id}`);
 
         listItem.append(meta, titleRow, location, detailsLink);
         requestsList.appendChild(listItem);
@@ -118,7 +132,12 @@ async function loadRequests() {
             document.getElementById("submission-confirmation").hidden = false;
         }
 
-        emptyMessage.textContent = "No submitted requests";
+        const completed = requests.filter(isCompleted).length;
+        document.getElementById("student-total").textContent = requests.length;
+        document.getElementById("student-active").textContent = requests.length - completed;
+        document.getElementById("student-completed").textContent = completed;
+        document.getElementById("student-summary").hidden = false;
+        document.getElementById("student-filter-bar").hidden = requests.length === 0;
         displayRequests();
     } catch (error) {
         console.error(error);
@@ -132,6 +151,11 @@ async function loadRequests() {
 
 // Load reports when the dashboard opens.
 loadRequests();
+
+requestFilter.addEventListener("change", function () {
+    currentPage = 1;
+    displayRequests();
+});
 
 previousButton.addEventListener("click", function () {
     currentPage--;

@@ -94,6 +94,13 @@ function renderNotification(notification) {
         encodeURIComponent(notification.requestId);
 
     link.textContent = notification.text;
+    const created = new Date(notification.createdAt);
+    if (Number.isFinite(created.getTime())) {
+        const timestamp = document.createElement("time");
+        timestamp.dateTime = created.toISOString();
+        timestamp.textContent = created.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+        link.append(timestamp);
+    }
     link.dataset.unread = String(!notification.readAt);
     link.dataset.notificationId = String(notification.id);
 

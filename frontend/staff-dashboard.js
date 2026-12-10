@@ -3,6 +3,8 @@ const staffIssuesList = document.getElementById("staff-issues-list");
 const assignedCount = document.getElementById("staff-assigned-count");
 const highPriorityCount = document.getElementById("staff-high-priority-count");
 const activeCount = document.getElementById("staff-active-count");
+const staffFilter = document.getElementById("staff-filter");
+let assignedIssues = [];
 
 // Show a loading, empty, or error message across the table.
 function showTableMessage(message) {
@@ -30,8 +32,18 @@ function displayStaffIssues(issues) {
     activeCount.textContent =
         `${active} active ${active === 1 ? "report" : "reports"}`;
 
-    if (issues.length === 0) {
-        showTableMessage("No issues are assigned to you.");
+    const filters = {
+        all: () => true,
+        active: issue => issue.status !== "Resolved",
+        waiting: issue => issue.waitingForStudent && issue.status !== "Resolved",
+        resolved: issue => issue.status === "Resolved"
+    };
+    const visible = issues.filter(filters[staffFilter.value]);
+    document.getElementById("staff-filter-count").textContent = `${visible.length} of ${issues.length} reports`;
+    if (visible.length === 0) {
+        showTableMessage(issues.length === 0
+            ? "No issues are assigned to you."
+            : "No assigned reports match this view.");
         return;
     }
 
@@ -40,7 +52,7 @@ function displayStaffIssues(issues) {
     const overdue = issue => deadline(issue) < now;
     const priority = { High: 0, Medium: 1, Low: 2 };
     const priorityRank = issue => priority[issue.priority] ?? 3;
-    const ordered = issues.toSorted((a, b) =>
+    const ordered = visible.toSorted((a, b) =>
         Number(a.status === "Resolved") - Number(b.status === "Resolved") ||
         Number(overdue(b)) - Number(overdue(a)) ||
         priorityRank(a) - priorityRank(b) ||
@@ -63,7 +75,11 @@ function displayStaffIssues(issues) {
             request.specific_location
         ].filter(Boolean).join(" · ");
 
-        row.insertCell().textContent = request.priority || "Not set";
+        const priorityBadge = document.createElement("span");
+        priorityBadge.className = "priority-badge";
+        priorityBadge.dataset.priority = request.priority || "";
+        priorityBadge.textContent = request.priority || "Not set";
+        row.insertCell().append(priorityBadge);
 
         // Staff update status on the details page.
         const status = row.insertCell();
@@ -112,8 +128,9 @@ async function loadStaffIssues() {
             throw new Error("Could not load assigned issues.");
         }
 
-        const issues = await response.json();
-        displayStaffIssues(issues);
+        assignedIssues = await response.json();
+        document.getElementById("staff-filter-bar").hidden = assignedIssues.length === 0;
+        displayStaffIssues(assignedIssues);
     } catch (error) {
         console.error(error);
 
@@ -125,3 +142,4 @@ async function loadStaffIssues() {
 }
 
 loadStaffIssues();
+staffFilter.addEventListener("change", () => displayStaffIssues(assignedIssues));

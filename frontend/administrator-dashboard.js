@@ -108,6 +108,13 @@ function hasOption(select, value) {
         });
 }
 
+const administratorSearch = document.getElementById("administrator-search");
+
+administratorSearch.addEventListener("input", () => {
+    administratorCurrentPage = 1;
+    displayAdministratorIssues();
+});
+
 // Display one page from the selected report queue.
 function displayAdministratorIssues() {
     displayAnalytics();
@@ -134,9 +141,15 @@ function displayAdministratorIssues() {
     resolvedQueueCount.textContent = resolvedReports.length;
 
     const showingNew = currentQueue === "new";
-    const queueReports = showingNew
+    const selectedQueue = showingNew
         ? unassignedReports
         : resolvedReports;
+    const search = administratorSearch.value.trim().toLowerCase();
+    const queueReports = selectedQueue.filter(request =>
+        [`LF-${request.id}`, request.description, request.building, request.specific_location]
+            .some(value => String(value ?? "").toLowerCase().includes(search)));
+    document.getElementById("administrator-search-count").textContent =
+        `${queueReports.length} of ${selectedQueue.length} reports`;
 
     queueHeading.textContent = showingNew
         ? "New & unassigned"
@@ -152,6 +165,7 @@ function displayAdministratorIssues() {
 
     const hasReports = queueReports.length > 0;
 
+    queueEmpty.textContent = search ? "No reports match this search." : "No reports in this queue.";
     queueEmpty.hidden = hasReports;
     issuesList.closest("table").hidden = !hasReports;
 
@@ -182,8 +196,16 @@ function displayAdministratorIssues() {
         row.appendChild(reportNumber);
 
         row.insertCell().textContent = request.description;
-        row.insertCell().textContent = request.priority || "Not set";
-        row.insertCell().textContent = request.status;
+        const priority = document.createElement("span");
+        priority.className = "priority-badge";
+        priority.dataset.priority = request.priority || "";
+        priority.textContent = request.priority || "Not set";
+        row.insertCell().append(priority);
+        const status = document.createElement("span");
+        status.className = "issue-status";
+        status.dataset.status = request.status;
+        status.textContent = request.status;
+        row.insertCell().append(status);
 
         const reviewButton = document.createElement("button");
         reviewButton.type = "button";
@@ -380,6 +402,9 @@ function openReportReview(selectedRequest) {
         "Choose the category, priority, and department.";
 
     manualReviewNotice.hidden = !needsManualReview;
+    const reason = document.getElementById("review-recommendation-reason");
+    reason.textContent = recommendation?.explanation || "";
+    reason.hidden = !reason.textContent;
     
     document.getElementById("review-ai-category").textContent =
         recommendation?.category || "No recommendation available";
@@ -1183,6 +1208,14 @@ function displayAnalytics() {
 }
 
 // Load response-time analytics from the backend.
+function displayRateChart(id, value) {
+    const chart = document.getElementById(id);
+    chart.hidden = !Number.isFinite(value) || value < 0 || value > 100;
+    if (!chart.hidden) {
+        chart.value = value;
+    }
+}
+
 async function loadAnalytics() {
     const version = ++analyticsLookupVersion;
     const analyticsFeedback =
@@ -1199,6 +1232,8 @@ async function loadAnalytics() {
     ];
 
     analyticsFeedback.textContent = "Loading analytics...";
+    displayRateChart("resolution-rate-chart", null);
+    displayRateChart("sla-compliance-chart", null);
 
     metricIds.forEach(function (id) {
         const element = document.getElementById(id);
@@ -1247,6 +1282,8 @@ async function loadAnalytics() {
             analytics.slaCompliance == null
                 ? "Not enough data"
                 : `${Number(analytics.slaCompliance).toFixed(1)}%`;
+        displayRateChart("resolution-rate-chart", analytics.resolutionRate);
+        displayRateChart("sla-compliance-chart", analytics.slaCompliance);
 
         document.getElementById("analytics-sla-details").textContent =
             `${analytics.slaMet} met · ${analytics.slaMissed} missed · ` +
@@ -1289,6 +1326,7 @@ async function loadAdministratorIssues() {
     loadAnalytics();
 
     administratorPagination.hidden = true;
+    administratorSearch.disabled = true;
     queueEmpty.textContent = "Loading reports...";
     queueEmpty.hidden = false;
     issuesList.closest("table").hidden = true;
@@ -1312,6 +1350,7 @@ async function loadAdministratorIssues() {
 
         requests = reports;
         staffMembers = staff;
+        administratorSearch.disabled = false;
 
         displayStaffAccounts();
 
