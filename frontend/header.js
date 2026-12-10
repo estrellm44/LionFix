@@ -2,6 +2,16 @@
 const siteHeader = document.getElementById("site-header");
 
 if (siteHeader) {
+    const main = document.querySelector("main");
+    if (main) {
+        main.id ||= "main-content";
+        main.tabIndex = -1;
+        const skip = document.createElement("a");
+        skip.className = "skip-link";
+        skip.href = "#" + main.id;
+        skip.textContent = "Skip to main content";
+        siteHeader.before(skip);
+    }
     siteHeader.innerHTML = `
         <a href="/login.html" class="logo" aria-label="LionFix home">
             LF
@@ -103,14 +113,16 @@ if (siteHeader) {
 
         const linksByRole = {
             Student: [
-                { text: "Student", href: "/index.html" },
-                { text: "Report Issue", href: "/report-issue.html" }
+                { text: "My reports", href: "/index.html" },
+                { text: "Report an issue", href: "/report-issue.html" }
             ],
             Staff: [
-                { text: "Staff", href: "/staff.html" }
+                { text: "Assigned reports", href: "/staff.html" }
             ],
             Administrator: [
-                { text: "Administrator", href: "/administrator.html" }
+                { text: "Report review", href: "/administrator.html" },
+                { text: "Analytics", href: "#analytics-heading" },
+                { text: "Accounts", href: "#account-management" }
             ]
         };
 

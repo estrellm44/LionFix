@@ -11,7 +11,8 @@ form.noValidate = true;
 
 const feedback = document.createElement("p");
 feedback.setAttribute("role", "status");
-form.appendChild(feedback);
+feedback.className = "submission-feedback";
+form.querySelector(".form-action").before(feedback);
 
 // Match backend field names to the existing HTML inputs.
 const fields = {
@@ -159,6 +160,45 @@ function displayServerErrors(errors) {
         focusFirstError();
     }
 }
+
+const preview = document.getElementById("photo-preview");
+const previewImage = document.getElementById("photo-preview-image");
+const previewStatus = document.getElementById("photo-preview-status");
+let previewUrl;
+
+function refreshPhotoPreview() {
+    if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+        previewUrl = undefined;
+    }
+    previewImage.removeAttribute("src");
+    preview.hidden = true;
+    previewStatus.textContent = "";
+    const photo = fields.photo.files[0];
+    if (!photo) {
+        return;
+    }
+    if (!["image/jpeg", "image/png"].includes(photo.type) ||
+        !/\.(jpe?g|png)$/i.test(photo.name) ||
+        photo.size === 0 || photo.size > 10 * 1024 * 1024) {
+        previewStatus.textContent = "Preview unavailable. Choose a JPG or PNG up to 10 MB.";
+        return;
+    }
+    previewUrl = URL.createObjectURL(photo);
+    document.getElementById("photo-preview-name").textContent = photo.name;
+    preview.hidden = false;
+    previewImage.src = previewUrl;
+}
+
+fields.photo.addEventListener("change", refreshPhotoPreview);
+previewImage.addEventListener("error", () => {
+    previewStatus.textContent = "This photo could not be previewed. Check the file or choose another.";
+});
+document.getElementById("remove-photo").addEventListener("click", () => {
+    fields.photo.value = "";
+    refreshPhotoPreview();
+    fields.photo.focus();
+});
 
 form.addEventListener("submit", async function (event) {
     event.preventDefault();

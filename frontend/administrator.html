@@ -27,92 +27,9 @@
     <main class="administrator-page">
         <header class="administrator-intro">
             <p class="heading-label">Administrator workspace</p>
+            <h1>Report review</h1>
+            <p>Review incoming reports, assign staff, and close resolved issues.</p>
         </header>
-
-        <!-- Summarize the reports currently loaded in the prototype. -->
-        <section class="issue-details-card" aria-labelledby="analytics-heading">
-            <h2 id="analytics-heading">Analytics overview</h2>
-            <p>Summary of all currently loaded reports.</p>
-
-            <dl class="issue-details-grid">
-                <div>
-                    <dt>Total reports</dt>
-                    <dd id="analytics-total">0</dd>
-                </div>
-
-                <div>
-                    <dt>Awaiting assignment</dt>
-                    <dd id="analytics-unassigned">0</dd>
-                </div>
-
-                <div>
-                    <dt>Ready to close</dt>
-                    <dd id="analytics-resolved">0</dd>
-                </div>
-
-                <div>
-                    <dt>Closed reports</dt>
-                    <dd id="analytics-closed">0</dd>
-                </div>
-
-                <div>
-                    <dt>Reports this month</dt>
-                    <dd id="analytics-month">—</dd>
-                </div>
-
-                <div>
-                    <dt>Resolution rate</dt>
-                    <dd id="analytics-resolution-rate">—</dd>
-                </div>
-
-                <div>
-                    <dt>Average response time</dt>
-                    <dd id="analytics-average-response">—</dd>
-                </div>
-
-                <div>
-                    <dt>SLA compliance</dt>
-                    <dd id="analytics-sla">Not configured</dd>
-                </div>
-            </dl>
-
-            <details class="analytics-explanation">
-                <summary>About these metrics</summary>
-            
-                <dl class="analytics-definitions">
-                    <div>
-                        <dt>Response time</dt>
-                        <dd>Submission → first staff start</dd>
-                    </div>
-            
-                    <div>
-                        <dt>Resolution rate</dt>
-                        <dd>Percentage resolved or closed</dd>
-                    </div>
-            
-                    <div>
-                        <dt>SLA targets</dt>
-                        <dd>High: 4h · Medium: 9h · Low: 27h</dd>
-                    </div>
-            
-                    <div>
-                        <dt>Working hours</dt>
-                        <dd>Weekdays, 8 a.m.–5 p.m. Eastern</dd>
-                    </div>
-                </dl>
-            
-                <p class="analytics-note">
-                    Holidays included. Linked duplicates excluded from rates and averages.
-                </p>
-            
-                <p id="analytics-sla-details"></p>
-                <p id="analytics-feedback" role="status"></p>
-            </details>            
-
-        </section>
-
-        <h1>Report review</h1>
-        <p>Review incoming reports, assign staff, and close resolved issues.</p>
 
         <!-- Switch between reports awaiting assignment and resolved reports. -->
         <div
@@ -139,7 +56,12 @@
                 No reports in this queue.
             </p>
 
-            <div class="administrator-table-wrap">
+            <div class="queue-toolbar">
+                <label for="administrator-search">Find a report</label>
+                <input id="administrator-search" type="search" placeholder="Tracking ID, issue, or building" disabled>
+                <span id="administrator-search-count" role="status"></span>
+            </div>
+            <div class="administrator-table-wrap" role="region" aria-label="Report review queue" tabindex="0">
                 <table class="administrator-table">
                     <caption>Reports in the selected queue</caption>
 
@@ -209,7 +131,8 @@
 
                 <div class="ai-recommendations">
                     <h4>AI recommendations</h4>
-                    <p>Review these suggestions before assigning staff.</p>
+                    <p>Rule-based suggestions. You make the final assignment decision.</p>
+                    <p id="review-recommendation-reason" hidden></p>
 
                     <p
                         id="review-manual-classification"
@@ -375,6 +298,92 @@
                 </form>
             </section>
         </section>
+
+        <!-- Summarize the reports currently loaded in the prototype. -->
+        <section class="issue-details-card" aria-labelledby="analytics-heading">
+            <h2 id="analytics-heading">Analytics overview</h2>
+            <p>Summary of all currently loaded reports.</p>
+
+            <dl class="issue-details-grid">
+                <div>
+                    <dt>Total reports</dt>
+                    <dd id="analytics-total">0</dd>
+                </div>
+
+                <div>
+                    <dt>Awaiting assignment</dt>
+                    <dd id="analytics-unassigned">0</dd>
+                </div>
+
+                <div>
+                    <dt>Ready to close</dt>
+                    <dd id="analytics-resolved">0</dd>
+                </div>
+
+                <div>
+                    <dt>Closed reports</dt>
+                    <dd id="analytics-closed">0</dd>
+                </div>
+
+                <div>
+                    <dt>Reports this month</dt>
+                    <dd id="analytics-month">—</dd>
+                </div>
+
+                <div>
+                    <dt>Resolution rate</dt>
+                    <dd id="analytics-resolution-rate">—</dd>
+                    <progress id="resolution-rate-chart" aria-label="Resolution rate" max="100" hidden></progress>
+                </div>
+
+                <div>
+                    <dt>Average response time</dt>
+                    <dd id="analytics-average-response">—</dd>
+                </div>
+
+                <div>
+                    <dt>SLA compliance</dt>
+                    <dd id="analytics-sla">—</dd>
+                    <progress id="sla-compliance-chart" aria-label="SLA compliance" max="100" hidden></progress>
+                </div>
+            </dl>
+
+            <details class="analytics-explanation">
+                <summary>About these metrics</summary>
+
+                <dl class="analytics-definitions">
+                    <div>
+                        <dt>Response time</dt>
+                        <dd>Submission → first staff start</dd>
+                    </div>
+
+                    <div>
+                        <dt>Resolution rate</dt>
+                        <dd>Percentage resolved or closed</dd>
+                    </div>
+
+                    <div>
+                        <dt>SLA targets</dt>
+                        <dd>High: 4h · Medium: 9h · Low: 27h</dd>
+                    </div>
+
+                    <div>
+                        <dt>Working hours</dt>
+                        <dd>Weekdays, 8 a.m.–5 p.m. Eastern</dd>
+                    </div>
+                </dl>
+
+                <p class="analytics-note">
+                    Holidays included. Linked duplicates excluded from rates and averages.
+                </p>
+
+                <p id="analytics-sla-details"></p>
+                <p id="analytics-feedback" role="status"></p>
+            </details>
+
+        </section>
+
+        <h2 id="account-management" class="section-heading">Account management</h2>
 
         <!-- Display staff accounts available to administrators. -->
         <details class="issue-details-card staff-accounts-dropdown">
@@ -549,7 +558,7 @@
 
                 <p id="create-student-feedback" role="status"></p>
             </form>
-            
+
             <!-- Edit the student selected from the table. -->
             <form id="edit-student-form" hidden>
                 <h3>Edit student account</h3>
