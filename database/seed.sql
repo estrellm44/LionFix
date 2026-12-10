@@ -1,4 +1,4 @@
--- Add fictional sample data for development.
+-- Add fictional sample data for local development.
 PRAGMA foreign_keys = ON;
 
 BEGIN TRANSACTION;
@@ -24,6 +24,23 @@ VALUES
 
     ('Plutarch Heavensbee', 'plutarch@example.com', 'Administrator')
 ON CONFLICT(email) DO NOTHING;
+
+-- Configure passwords only for demo accounts without a password.
+-- Local demo password: LionFix-Demo-2026!
+-- Preserve any password that has already been configured.
+UPDATE users
+SET password_hash =
+    '{bcrypt}$2a$10$bZ4Nyr85i6yXkq6RTPLJXezlP.zwM4c82OoTi1LbYhmf.i0UXWuqS'
+WHERE email IN (
+    'katniss@example.com',
+    'peeta@example.com',
+    'rue@example.com',
+    'haymitch@example.com',
+    'beetee@example.com',
+    'effie@example.com',
+    'plutarch@example.com'
+)
+AND (password_hash IS NULL OR password_hash = '');
 
 -- Connect each staff account to its department.
 WITH staff_departments (email, department_name) AS (
