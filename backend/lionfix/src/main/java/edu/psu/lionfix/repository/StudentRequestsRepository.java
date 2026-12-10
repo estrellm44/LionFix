@@ -19,6 +19,17 @@ public class StudentRequestsRepository {
         this.jdbc = jdbc;
     }
 
+    // Check existence without returning another student's report details.
+    public boolean reportExists(long reportId) {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*)
+                FROM issue_reports
+                WHERE id = ?
+                """, Integer.class, reportId);
+
+        return count != null && count > 0;
+    }
+
     // Load the student's reports using the primary report's progress when linked.
     public List<Map<String, Object>> findReports(String studentEmail) {
         return jdbc.queryForList("""

@@ -22,14 +22,15 @@ public class StudentRequestsService {
     private final StudentRequestsRepository repository;
     private final CurrentUserService currentUser;
     private final StatusHistoryRepository statusHistory;
+
     private final Path uploadDirectory = Path.of("../../uploads")
             .toAbsolutePath()
             .normalize();
 
     public StudentRequestsService(
-        StudentRequestsRepository repository,
-        CurrentUserService currentUser,
-        StatusHistoryRepository statusHistory) {
+            StudentRequestsRepository repository,
+            CurrentUserService currentUser,
+            StatusHistoryRepository statusHistory) {
 
         this.repository = repository;
         this.currentUser = currentUser;
@@ -53,6 +54,7 @@ public class StudentRequestsService {
     public record AttachmentFile(Path path, String mimeType) {
     }
 
+    // Load only the signed-in student's reports.
     public List<Map<String, Object>> getReports() {
         String studentEmail = currentUser.requireRole("Student").email();
 
@@ -64,11 +66,7 @@ public class StudentRequestsService {
 
         // Check ownership before loading messages or attachment information.
         Map<String, Object> report =
-                repository.findReport(reportId, studentEmail)
-                        .orElseThrow(() -> new StudentRequestException(
-                                404,
-                                "Request not found"
-                        ));
+                requireOwnedReport(reportId, studentEmail);
 
         List<Map<String, Object>> messages =
                 repository.findMessages(reportId);
@@ -102,8 +100,11 @@ public class StudentRequestsService {
         return report;
     }
 
+    // Check report access before checking whether a photo exists.
     public AttachmentFile getAttachment(long reportId) {
         String studentEmail = currentUser.requireRole("Student").email();
+
+        requireOwnedReport(reportId, studentEmail);
 
         StudentRequestsRepository.AttachmentData attachment =
                 repository.findAttachment(reportId, studentEmail)
@@ -135,6 +136,9 @@ public class StudentRequestsService {
 
         String studentEmail = currentUser.requireRole("Student").email();
 
+        // Reject access to another student's report before any changes.
+        requireOwnedReport(reportId, studentEmail);
+
         String replyText = input.text() == null
                 ? ""
                 : input.text().trim();
@@ -146,6 +150,7 @@ public class StudentRequestsService {
             );
         }
 
+        // Preserve the ownership check in the database update as well.
         int updated = repository.markInquiryAnswered(
                 reportId,
                 messageId,
@@ -170,5 +175,29 @@ public class StudentRequestsService {
         }
 
         return Map.of("status", "Reply saved");
+    }
+
+    // Return report details only when the signed-in student owns the report.
+    private Map<String, Object> requireOwnedReport(
+            long reportId,
+            String studentEmail) {
+
+        return repository.findReport(reportId, studentEmail)
+                .orElseThrow(() -> reportAccessFailure(reportId));
+    }
+
+    // Return 403 for an existing report without access, or 404 if unknown.
+    private StudentRequestException reportAccessFailure(long reportId) {
+        if (repository.reportExists(reportId)) {
+            return new StudentRequestException(
+                    403,
+                    "You do not have permission to access this report."
+            );
+        }
+
+        return new StudentRequestException(
+                404,
+                "Request not found"
+        );
     }
 }

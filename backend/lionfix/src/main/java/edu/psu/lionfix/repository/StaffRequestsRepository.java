@@ -301,4 +301,15 @@ public class StaffRequestsRepository {
                 notification.body()
         );
     }
+
+    // Check existence without returning another staff member's report details.
+    public boolean reportExists(long reportId) {
+        Integer count = jdbc.queryForObject("""
+                SELECT COUNT(*)
+                FROM issue_reports
+                WHERE id = ?
+                """, Integer.class, reportId);
+
+        return count != null && count > 0;
+    }
 }

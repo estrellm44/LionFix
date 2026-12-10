@@ -13,7 +13,6 @@ import edu.psu.lionfix.dto.StaffStatusRequest;
 import edu.psu.lionfix.repository.StaffRequestsRepository;
 import edu.psu.lionfix.repository.StatusHistoryRepository;
 
-
 import notification.Notification;
 import notification.NotificationMessages;
 import workflow.Actor;
@@ -26,7 +25,7 @@ import workflow.TransitionResult;
 @Service
 public class StaffRequestsService {
 
-        private final StaffRequestsRepository repository;
+    private final StaffRequestsRepository repository;
     private final CurrentUserService currentUser;
     private final StatusHistoryRepository statusHistory;
 
@@ -44,7 +43,6 @@ public class StaffRequestsService {
         this.statusHistory = statusHistory;
     }
 
-    // Carry an operation failure back to the controller.
     public static class StaffRequestException extends RuntimeException {
 
         private final int statusCode;
@@ -72,13 +70,10 @@ public class StaffRequestsService {
     public Map<String, Object> getReport(long reportId) {
         String staffEmail = currentUser.requireRole("Staff").email();
 
-        // Check assignment before loading the conversation.
+        // Check assignment before loading messages or attachment information.
         Map<String, Object> report =
                 repository.findReport(reportId, staffEmail)
-                        .orElseThrow(() -> new StaffRequestException(
-                                404,
-                                "Request not found"
-                        ));
+                        .orElseThrow(() -> reportAccessFailure(reportId));
 
         List<Map<String, Object>> messages =
                 repository.findMessages(reportId);
@@ -112,9 +107,12 @@ public class StaffRequestsService {
         return report;
     }
 
-    // Serve photos only for reports assigned to the signed-in staff member.
+    // Check assignment before checking whether a photo exists.
     public AttachmentFile getAttachment(long reportId) {
         String staffEmail = currentUser.requireRole("Staff").email();
+
+        repository.findReport(reportId, staffEmail)
+                .orElseThrow(() -> reportAccessFailure(reportId));
 
         StaffRequestsRepository.AttachmentData attachment =
                 repository.findAttachment(reportId, staffEmail)
@@ -137,7 +135,7 @@ public class StaffRequestsService {
         return new AttachmentFile(photoPath, attachment.mimeType());
     }
 
-    // Save the status, repair update, and notification together.
+    // Save the status, history, repair update, and notification together.
     @Transactional
     public Map<String, String> updateStatus(
             long reportId,
@@ -275,7 +273,7 @@ public class StaffRequestsService {
 
         repository.updateReportTimestamp(reportId);
 
-        // General updates remain in the conversation; inquiries notify students.
+        // Inquiries notify students; general updates stay in the conversation.
         if (inquiry) {
             Notification notification =
                     NotificationMessages.infoRequested(
@@ -289,16 +287,28 @@ public class StaffRequestsService {
         return Map.of("status", "Message saved");
     }
 
-    // Confirm the report belongs to the signed-in staff member's assignments.
+    // Check assignment before allowing status changes or messages.
     private StaffRequestsRepository.AssignedReport requireAssignedReport(
             long reportId) {
 
         String staffEmail = currentUser.requireRole("Staff").email();
 
         return repository.findAssignedReport(reportId, staffEmail)
-                .orElseThrow(() -> new StaffRequestException(
-                        404,
-                        "Request not found"
-                ));
+                .orElseThrow(() -> reportAccessFailure(reportId));
+    }
+
+    // Return 403 for an existing report without access, or 404 if unknown.
+    private StaffRequestException reportAccessFailure(long reportId) {
+        if (repository.reportExists(reportId)) {
+            return new StaffRequestException(
+                    403,
+                    "You do not have permission to access this report."
+            );
+        }
+
+        return new StaffRequestException(
+                404,
+                "Request not found"
+        );
     }
 }

@@ -218,4 +218,38 @@ document.addEventListener("keydown", function (event) {
     }
 });
 
+// Load notifications when the page opens.
 loadNotifications();
+
+// Refresh automatically while a student or staff page is visible.
+let refreshingNotifications = false;
+
+async function refreshNotifications() {
+    if (
+        document.hidden ||
+        refreshingNotifications ||
+        (!isStudentPage && !isStaffPage)
+    ) {
+        return;
+    }
+
+    refreshingNotifications = true;
+
+    try {
+        await loadNotifications();
+    } finally {
+        refreshingNotifications = false;
+    }
+}
+
+// Poll every three seconds to leave time for the backend response.
+if (isStudentPage || isStaffPage) {
+    window.setInterval(refreshNotifications, 3000);
+
+    // Refresh immediately when the user returns to this browser tab.
+    document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) {
+            refreshNotifications();
+        }
+    });
+}
