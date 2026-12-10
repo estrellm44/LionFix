@@ -29,7 +29,7 @@ function formatLocalDateTime(value) {
 
     let timestamp = String(value).trim().replace(" ", "T");
 
-    // SQLite timestamps do not include a timezone, but ours are stored in UTC.
+    // SQLite timestamps are stored in UTC.
     if (!/(Z|[+-]\d{2}:\d{2})$/i.test(timestamp)) {
         timestamp += "Z";
     }
@@ -117,7 +117,7 @@ function displayRequestDetails(request) {
     document.getElementById("request-details").hidden = false;
 }
 
-// Display every lifecycle stage for both students and staff.
+// Display lifecycle stages with their latest recorded dates.
 function displayStatusProgress(request) {
     const statuses = [
         "Submitted",
@@ -130,6 +130,26 @@ function displayStatusProgress(request) {
 
     const progressList = document.getElementById("status-progress");
     const currentStatusIndex = statuses.indexOf(request.status);
+    const history = Array.isArray(request.statusHistory)
+        ? request.statusHistory
+        : [];
+
+    const stageDates = new Map();
+
+    // History is returned in order, so later entries replace earlier dates.
+    history.forEach(function (entry) {
+        if (entry.newStatus && entry.changedAt) {
+            stageDates.set(entry.newStatus, entry.changedAt);
+        }
+    });
+
+    // The creation time is available even for reports predating history.
+    if (!stageDates.has("Submitted") && request.createdTime) {
+        stageDates.set("Submitted", request.createdTime);
+    }
+
+    // Remove the separate history section if an older version added it.
+    document.getElementById("status-history-section")?.remove();
 
     progressList.replaceChildren();
 
@@ -141,6 +161,7 @@ function displayStatusProgress(request) {
         const caption = document.createElement("p");
 
         marker.className = "status-marker";
+        text.className = "status-step-text";
         title.textContent = status;
 
         if (currentStatusIndex === -1) {
@@ -162,6 +183,32 @@ function displayStatusProgress(request) {
 
         text.append(title, caption);
         step.append(marker, text);
+
+        // Linked reports follow their primary's status, but their own history
+        // does not provide dates for the primary report's later transitions.
+        const usesPrimaryProgress =
+            request.primaryReportId != null && status !== "Submitted";
+
+        const recordedDate = stageDates.get(status);
+
+        // Show dates only for stages at or before the current status.
+        if (
+            recordedDate &&
+            !usesPrimaryProgress &&
+            currentStatusIndex !== -1 &&
+            index <= currentStatusIndex
+        ) {
+            const date = document.createElement("span");
+            date.className = "status-step-date";
+            date.textContent = formatLocalDateTime(recordedDate);
+            date.setAttribute(
+                "aria-label",
+                `${status}: ${formatLocalDateTime(recordedDate)}`
+            );
+
+            step.appendChild(date);
+        }
+
         progressList.appendChild(step);
     });
 }
@@ -318,7 +365,6 @@ function addStudentReplyForm(thread, request, message) {
                 );
             }
 
-            // Reload the saved conversation from the database.
             window.location.reload();
         } catch (error) {
             console.error(error);
@@ -420,7 +466,6 @@ function configureStaffResolution(request) {
     const noteInput = document.getElementById("resolution-note");
     const result = document.getElementById("resolution-result");
 
-    // Show the actions available for the request's current status.
     startButton.hidden = request.status !== "Assigned";
     resolveButton.hidden = request.status !== "In Progress";
     resolutionForm.hidden = true;
@@ -492,7 +537,6 @@ function configureStaffResolution(request) {
         resolveButton.focus();
     });
 
-    // Save the resolution note and mark the report resolved.
     resolutionForm.addEventListener("submit", function (event) {
         event.preventDefault();
 

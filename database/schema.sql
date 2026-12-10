@@ -314,3 +314,34 @@ SELECT
 FROM roots
 JOIN issue_reports AS primary_report
     ON primary_report.id = roots.root_id;
+
+-- Record accepted status changes without replacing previous entries.
+CREATE TABLE IF NOT EXISTS status_history (
+    id INTEGER PRIMARY KEY,
+    issue_report_id INTEGER NOT NULL,
+    previous_status TEXT,
+    new_status TEXT NOT NULL,
+    changed_by INTEGER NOT NULL,
+    changed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (issue_report_id) REFERENCES issue_reports(id),
+    FOREIGN KEY (changed_by) REFERENCES users(id),
+
+    CHECK (
+        previous_status IS NULL OR previous_status IN (
+            'Submitted', 'Pending', 'Assigned',
+            'In Progress', 'Resolved', 'Closed'
+        )
+    ),
+
+    CHECK (
+        new_status IN (
+            'Submitted', 'Pending', 'Assigned',
+            'In Progress', 'Resolved', 'Closed'
+        )
+    ),
+
+    CHECK (
+        previous_status IS NULL OR previous_status <> new_status
+    )
+);

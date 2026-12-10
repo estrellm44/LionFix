@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import edu.psu.lionfix.dto.ReplyRequest;
 import edu.psu.lionfix.repository.StudentRequestsRepository;
+import edu.psu.lionfix.repository.StatusHistoryRepository;
 
 import notification.Notification;
 import notification.NotificationMessages;
@@ -20,17 +21,19 @@ public class StudentRequestsService {
 
     private final StudentRequestsRepository repository;
     private final CurrentUserService currentUser;
-
+    private final StatusHistoryRepository statusHistory;
     private final Path uploadDirectory = Path.of("../../uploads")
             .toAbsolutePath()
             .normalize();
 
     public StudentRequestsService(
-            StudentRequestsRepository repository,
-            CurrentUserService currentUser) {
+        StudentRequestsRepository repository,
+        CurrentUserService currentUser,
+        StatusHistoryRepository statusHistory) {
 
         this.repository = repository;
         this.currentUser = currentUser;
+        this.statusHistory = statusHistory;
     }
 
     public static class StudentRequestException extends RuntimeException {
@@ -83,6 +86,11 @@ public class StudentRequestsService {
         }
 
         report.put("messages", messages);
+
+        report.put(
+                "statusHistory",
+                statusHistory.findHistory(reportId)
+        );
 
         if (repository.hasAttachment(reportId)) {
             report.put(

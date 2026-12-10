@@ -9,6 +9,9 @@ import org.springframework.stereotype.Repository;
 
 import notification.Notification;
 
+import edu.psu.lionfix.repository.StatusHistoryRepository;
+
+
 // Database access for reports assigned to staff.
 @Repository
 public class StaffRequestsRepository {

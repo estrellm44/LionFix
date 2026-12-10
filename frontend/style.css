@@ -516,6 +516,23 @@ body {
     background-color: var(--color-primary);
 }
 
+/* Let the stage text fill the space beside its bubble. */
+.status-progress .status-step-text {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Show recorded dates on the right. */
+.status-progress .status-step-date {
+    margin-left: auto;
+    max-width: 45%;
+    padding-top: 4px;
+    color: var(--color-muted);
+    font-size: 14px;
+    line-height: 1.5;
+    text-align: right;
+}
+
 /* Updates and messages */
 #messages-list {
     list-style: none;

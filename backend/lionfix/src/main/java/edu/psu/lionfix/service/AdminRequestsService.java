@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import edu.psu.lionfix.dto.ResolutionRequest;
 import edu.psu.lionfix.repository.AdminRequestsRepository;
+import edu.psu.lionfix.repository.StatusHistoryRepository;
 
 import notification.Notification;
 import notification.NotificationMessages;
@@ -25,18 +26,21 @@ public class AdminRequestsService {
 
     private final AdminRequestsRepository repository;
     private final CurrentUserService currentUser;
+    private final StatusHistoryRepository statusHistory;
 
     private final Path uploadDirectory = Path.of("../../uploads")
             .toAbsolutePath()
             .normalize();
 
-    public AdminRequestsService(
+        public AdminRequestsService(
             AdminRequestsRepository repository,
-            CurrentUserService currentUser) {
+            CurrentUserService currentUser,
+            StatusHistoryRepository statusHistory) {
 
-        this.repository = repository;
-        this.currentUser = currentUser;
-    }
+                this.repository = repository;
+                this.currentUser = currentUser;
+                this.statusHistory = statusHistory;
+            }
 
     // Carry an operation failure back to the controller.
     public static class ReviewException extends RuntimeException {
@@ -202,6 +206,14 @@ public class AdminRequestsService {
                     "The report changed. Refresh before trying again."
             );
         }
+
+        // Record closure or a return for more work.
+        statusHistory.recordChange(
+                reportId,
+                current.displayName(),
+                requested.displayName(),
+                administratorId
+        );
 
         // Preserve the staff repair note and record the administrator's review.
         String updateText = requested == IssueStatus.CLOSED

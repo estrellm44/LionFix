@@ -20,6 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import edu.psu.lionfix.dto.ReportPhoto;
 import edu.psu.lionfix.repository.SubmitReportRepository;
+import edu.psu.lionfix.repository.StatusHistoryRepository;
 
 import notification.Notification;
 import notification.NotificationMessages;
@@ -40,6 +41,7 @@ public class SubmitReportService {
     private final SubmitReportRepository repository;
     private final TransactionTemplate transaction;
     private final CurrentUserService currentUser;
+    private final StatusHistoryRepository statusHistory;
 
     private final IClassifier classifier = new RuleBasedClassifier();
 
@@ -54,11 +56,13 @@ public class SubmitReportService {
     public SubmitReportService(
             SubmitReportRepository repository,
             PlatformTransactionManager transactionManager,
-            CurrentUserService currentUser) {
+            CurrentUserService currentUser,
+            StatusHistoryRepository statusHistory) {
 
         this.repository = repository;
         this.transaction = new TransactionTemplate(transactionManager);
         this.currentUser = currentUser;
+        this.statusHistory = statusHistory;
     }
 
     public static class SubmissionException extends RuntimeException {
@@ -145,6 +149,15 @@ public class SubmitReportService {
                         DATABASE_TIME.format(report.timeObserved()),
                         categoryId
                 );
+
+                // Record the report's initial status.
+                statusHistory.recordChange(
+                        newReportId,
+                        null,
+                        IssueStatus.SUBMITTED.displayName(),
+                        studentId
+                );
+
 
                 if (upload != null) {
                     repository.insertAttachment(

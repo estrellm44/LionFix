@@ -11,6 +11,8 @@ import org.springframework.transaction.annotation.Transactional;
 import edu.psu.lionfix.dto.StaffMessageRequest;
 import edu.psu.lionfix.dto.StaffStatusRequest;
 import edu.psu.lionfix.repository.StaffRequestsRepository;
+import edu.psu.lionfix.repository.StatusHistoryRepository;
+
 
 import notification.Notification;
 import notification.NotificationMessages;
@@ -24,8 +26,9 @@ import workflow.TransitionResult;
 @Service
 public class StaffRequestsService {
 
-    private final StaffRequestsRepository repository;
+        private final StaffRequestsRepository repository;
     private final CurrentUserService currentUser;
+    private final StatusHistoryRepository statusHistory;
 
     private final Path uploadDirectory = Path.of("../../uploads")
             .toAbsolutePath()
@@ -33,10 +36,12 @@ public class StaffRequestsService {
 
     public StaffRequestsService(
             StaffRequestsRepository repository,
-            CurrentUserService currentUser) {
+            CurrentUserService currentUser,
+            StatusHistoryRepository statusHistory) {
 
         this.repository = repository;
         this.currentUser = currentUser;
+        this.statusHistory = statusHistory;
     }
 
     // Carry an operation failure back to the controller.
@@ -91,6 +96,11 @@ public class StaffRequestsService {
         }
 
         report.put("messages", messages);
+
+        report.put(
+                "statusHistory",
+                statusHistory.findHistory(reportId)
+        );
 
         if (repository.hasAttachment(reportId)) {
             report.put(
@@ -189,6 +199,13 @@ public class StaffRequestsService {
                     "The report changed. Refresh before trying again."
             );
         }
+
+        statusHistory.recordChange(
+                reportId,
+                current.displayName(),
+                requested.displayName(),
+                report.staffId()
+        );
 
         if (requested == IssueStatus.RESOLVED) {
             repository.insertMessage(

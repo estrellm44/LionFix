@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import edu.psu.lionfix.dto.AssignmentRequest;
 import edu.psu.lionfix.repository.AssignmentRepository;
+import edu.psu.lionfix.repository.StatusHistoryRepository;
 
 import assignment.AssignmentDecision;
 import assignment.AssignmentRules;
@@ -21,14 +22,17 @@ public class AssignmentService {
 
     private final AssignmentRepository repository;
     private final CurrentUserService currentUser;
+    private final StatusHistoryRepository statusHistory;
 
     public AssignmentService(
-            AssignmentRepository repository,
-            CurrentUserService currentUser) {
+        AssignmentRepository repository,
+        CurrentUserService currentUser,
+        StatusHistoryRepository statusHistory) {
 
-        this.repository = repository;
-        this.currentUser = currentUser;
-    }
+    this.repository = repository;
+    this.currentUser = currentUser;
+    this.statusHistory = statusHistory;
+}
 
     public record AssignmentResult(String status, String message) {
     }
@@ -172,6 +176,16 @@ public class AssignmentService {
             throw new AssignmentException(
                     409,
                     "The report changed. Refresh before trying again."
+            );
+        }
+
+        // Record actual transitions; saving Pending again adds no history.
+        if (currentStatus != decision.newStatus()) {
+            statusHistory.recordChange(
+                    reportId,
+                    currentStatus.displayName(),
+                    decision.newStatus().displayName(),
+                    administratorId
             );
         }
 
