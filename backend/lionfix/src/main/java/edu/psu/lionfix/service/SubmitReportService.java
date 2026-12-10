@@ -30,6 +30,7 @@ import triage.Issue;
 import triage.Recommendation;
 import triage.RuleBasedClassifier;
 import validation.NewReport;
+import validation.ImageIntegrity;
 import validation.ReportValidator;
 import validation.ValidationResult;
 import workflow.IssueStatus;
@@ -109,6 +110,13 @@ public class SubmitReportService {
                     "Check the report fields.",
                     validation.errorsByField()
             );
+        }
+
+        if (upload != null) {
+            String problem = ImageIntegrity.problem(upload.bytes(), upload.contentType());
+            if (problem != null) {
+                throw new SubmissionException(400, "Check the report fields.", Map.of("photo", problem));
+            }
         }
 
         long categoryId = repository.findCategoryId(report.category())

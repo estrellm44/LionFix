@@ -124,6 +124,54 @@ class AccountSessionTests {
     }
 
     @Test
+    void staffQueueKeepsItsDeadlineAndPendingReplyAfterEmailIsReused() throws Exception {
+        var staff = signIn("haymitch@example.com", "/staff.html");
+        var administrator = signIn("plutarch@example.com", "/administrator.html");
+
+        mvc.perform(withCsrf(put("/api/administrator/issues/1/assignment"), administrator)
+                        .contentType("application/json")
+                        .content("""
+                                {"category":"Maintenance","priority":"High",
+                                 "department":"Facilities","staffId":4,"keepPending":false}
+                                """))
+                .andExpect(status().isOk());
+        mvc.perform(withCsrf(post("/api/staff/issues/1/messages"), staff)
+                        .contentType("application/json")
+                        .content("""
+                                {"type":"inquiry","text":"Which entrance is affected?"}
+                                """))
+                .andExpect(status().isOk());
+
+        mvc.perform(withCsrf(put("/api/administrator/staff/4"), administrator)
+                        .contentType("application/json")
+                        .content("""
+                                {"name":"Haymitch Abernathy","email":"haymitch-renamed@example.com",
+                                 "department":"Facilities"}
+                                """))
+                .andExpect(status().isOk());
+        mvc.perform(withCsrf(put("/api/administrator/staff/5"), administrator)
+                        .contentType("application/json")
+                        .content("""
+                                {"name":"Beetee Latier","email":"haymitch@example.com",
+                                 "department":"Technology"}
+                                """))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/staff/issues").session(staff))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(1))
+                .andExpect(jsonPath("$[0].assignedStaffId").value(4))
+                .andExpect(jsonPath("$[0].waitingForStudent").value(true))
+                .andExpect(jsonPath("$[0].responseDueAt").isString());
+        var newOwnerOfEmail = signIn("haymitch@example.com", "/staff.html");
+        mvc.perform(get("/api/staff/issues").session(newOwnerOfEmail))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/staff/issues/1").session(newOwnerOfEmail))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void inactiveAccountIsDeniedAndLogoutClearsSession() throws Exception {
         var staff = signIn("effie@example.com", "/staff.html");
         var administrator = signIn("plutarch@example.com", "/administrator.html");

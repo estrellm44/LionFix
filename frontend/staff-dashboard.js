@@ -35,8 +35,19 @@ function displayStaffIssues(issues) {
         return;
     }
 
-    // The backend already places resolved reports last.
-    issues.forEach(function (request) {
+    const now = Date.now();
+    const deadline = issue => issue.responseDueAt ? Date.parse(issue.responseDueAt) : Infinity;
+    const overdue = issue => deadline(issue) < now;
+    const priority = { High: 0, Medium: 1, Low: 2 };
+    const priorityRank = issue => priority[issue.priority] ?? 3;
+    const ordered = issues.toSorted((a, b) =>
+        Number(a.status === "Resolved") - Number(b.status === "Resolved") ||
+        Number(overdue(b)) - Number(overdue(a)) ||
+        priorityRank(a) - priorityRank(b) ||
+        deadline(a) - deadline(b)
+    );
+
+    ordered.forEach(function (request) {
         const row = staffIssuesList.insertRow();
 
         const report = document.createElement("th");
@@ -55,7 +66,25 @@ function displayStaffIssues(issues) {
         row.insertCell().textContent = request.priority || "Not set";
 
         // Staff update status on the details page.
-        row.insertCell().textContent = request.status;
+        const status = row.insertCell();
+        status.textContent = request.status;
+        if (request.responseDueAt) {
+            const due = document.createElement("small");
+            due.className = "staff-queue-note";
+            const date = new Date(request.responseDueAt);
+            due.textContent = overdue(request)
+                ? "First response overdue"
+                : "First response due " + date.toLocaleString([], {
+                    dateStyle: "medium", timeStyle: "short"
+                });
+            status.append(due);
+        }
+        if (request.waitingForStudent) {
+            const waiting = document.createElement("small");
+            waiting.className = "staff-queue-note";
+            waiting.textContent = "Waiting for student reply";
+            status.append(waiting);
+        }
 
         const link = document.createElement("a");
         link.href =
