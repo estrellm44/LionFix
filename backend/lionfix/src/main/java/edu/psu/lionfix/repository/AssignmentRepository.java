@@ -69,6 +69,20 @@ public class AssignmentRepository {
         ).stream().findFirst();
     }
 
+    // Find the primary report when this report is a confirmed duplicate.
+    public Optional<Long> findConfirmedPrimaryId(long reportId) {
+        return jdbc.queryForList("""
+                SELECT issue_report_id
+                FROM duplicate_candidates
+                WHERE candidate_report_id = ?
+                    AND decision = 'Confirmed'
+                ORDER BY id
+                LIMIT 1
+                """, Long.class, reportId)
+                .stream()
+                .findFirst();
+    }
+
     public boolean hasCurrentAssignment(long reportId) {
         Integer count = jdbc.queryForObject("""
                 SELECT COUNT(*)

@@ -112,14 +112,17 @@ function displayAdministratorIssues() {
     reviewSection.hidden = true;
 
     const unassignedReports = requests.filter(function (request) {
-        return (
-            request.status === "Submitted" ||
-            request.status === "Pending"
-        ) && request.assignedStaffId == null;
+        return request.primaryReportId == null &&
+            request.assignedStaffId == null &&
+            (
+                request.status === "Submitted" ||
+                request.status === "Pending"
+            );
     });
 
     const resolvedReports = requests.filter(function (request) {
-        return request.status === "Resolved";
+        return request.primaryReportId == null &&
+            request.status === "Resolved";
     });
 
     // Counts include all matching reports.
@@ -578,7 +581,8 @@ function configureResolutionReview(selectedRequest) {
     };
 }
 
-// Find possible duplicates and display saved decisions.
+// Load saved duplicate candidates and display their similarity scores.
+// Older pairs without a saved score show “Similarity unavailable.”
 async function loadDuplicateCandidates(requestId) {
     const version = ++duplicateLookupVersion;
     const section = document.getElementById("review-duplicate");
@@ -592,7 +596,7 @@ async function loadDuplicateCandidates(requestId) {
 
     const duplicateFeedback = document.createElement("p");
     duplicateFeedback.setAttribute("role", "status");
-    duplicateFeedback.textContent = "Checking for possible duplicates...";
+    duplicateFeedback.textContent = "Loading possible duplicates...";
 
     section.append(heading, duplicateFeedback);
 
@@ -604,16 +608,20 @@ async function loadDuplicateCandidates(requestId) {
 
         const candidates = await readResponse(
             response,
-            "Unable to check for duplicates."
+            "Unable to load possible duplicates."
         );
 
         if (version !== duplicateLookupVersion) {
             return;
         }
 
-        duplicateFeedback.textContent = candidates.length === 0
-            ? "No possible duplicates found."
-            : "Compare the reports before confirming a link.";
+        if (candidates.length === 0) {
+            section.hidden = true;
+            return;
+        }
+
+        duplicateFeedback.textContent =
+            "Compare the reports before confirming a link.";
 
         candidates.forEach(function (candidate) {
             const card = document.createElement("article");
@@ -622,6 +630,17 @@ async function loadDuplicateCandidates(requestId) {
             const title = document.createElement("h4");
             title.textContent =
                 `LF-${candidate.requestId} · ${candidate.description}`;
+
+            const similarity = document.createElement("p");
+
+            const score = candidate.similarity == null
+                ? NaN
+                : Number(candidate.similarity);
+
+            similarity.textContent =
+                Number.isFinite(score) && score >= 0 && score <= 1
+                    ? `Description similarity: ${(score * 100).toFixed(1)}%`
+                    : "Similarity unavailable for this saved candidate.";
 
             const location = document.createElement("p");
             location.textContent = [
@@ -660,21 +679,28 @@ async function loadDuplicateCandidates(requestId) {
             result.setAttribute("role", "status");
 
             actions.append(confirmButton, " ", dismissButton);
-            card.append(title, location, details, actions, result);
+
+            card.append(
+                title,
+                similarity,
+                location,
+                details,
+                actions,
+                result
+            );
+
             section.appendChild(card);
 
             let saving = false;
 
             function displayDecision() {
-                confirmButton.disabled =
-                    saving || candidate.decision === "Confirmed";
+                const decided = candidate.decision !== "Pending";
 
-                dismissButton.disabled =
-                    saving || candidate.decision === "Dismissed";
+                confirmButton.disabled = saving || decided;
+                dismissButton.disabled = saving || decided;
 
                 if (candidate.decision === "Confirmed") {
-                    result.textContent =
-                        "Reports linked. Both reports will continue.";
+                    result.textContent = "Reports linked.";
                 } else if (candidate.decision === "Dismissed") {
                     result.textContent = "Marked as not a duplicate.";
                 } else {
@@ -683,7 +709,7 @@ async function loadDuplicateCandidates(requestId) {
             }
 
             async function saveDecision(decision) {
-                if (saving) {
+                if (saving || candidate.decision !== "Pending") {
                     return;
                 }
 
@@ -717,8 +743,7 @@ async function loadDuplicateCandidates(requestId) {
                     saving = false;
                     displayDecision();
 
-                    result.textContent =
-                        "Unable to save the decision. Please try again.";
+                    result.textContent = error.message;
                 }
             }
 
@@ -737,7 +762,7 @@ async function loadDuplicateCandidates(requestId) {
 
         if (version === duplicateLookupVersion) {
             duplicateFeedback.textContent =
-                "Unable to check for duplicates. Reopen the review to try again.";
+                "Unable to load possible duplicates. Reopen the review to try again.";
         }
     }
 }
@@ -1054,14 +1079,17 @@ editStaffForm.addEventListener("submit", async function (event) {
 // Calculate analytics using all loaded reports.
 function displayAnalytics() {
     const unassigned = requests.filter(function (request) {
-        return (
-            request.status === "Submitted" ||
-            request.status === "Pending"
-        ) && request.assignedStaffId == null;
+        return request.primaryReportId == null &&
+            request.assignedStaffId == null &&
+            (
+                request.status === "Submitted" ||
+                request.status === "Pending"
+            );
     }).length;
 
     const resolved = requests.filter(function (request) {
-        return request.status === "Resolved";
+        return request.primaryReportId == null &&
+            request.status === "Resolved";
     }).length;
 
     const closed = requests.filter(function (request) {

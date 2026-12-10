@@ -1,5 +1,6 @@
 package edu.psu.lionfix.repository;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -7,8 +8,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import notification.Notification;
+import triage.DuplicateCandidate;
+import triage.Issue;
 import triage.Recommendation;
 import validation.NewReport;
+import workflow.IssueStatus;
 
 // Database access for report submission.
 @Repository
@@ -25,18 +29,6 @@ public class SubmitReportRepository {
                 "SELECT name FROM categories WHERE active = 1",
                 String.class
         );
-    }
-
-    public Optional<Long> findStudentId(String email) {
-        return jdbc.queryForList("""
-                SELECT id
-                FROM users
-                WHERE email = ?
-                    AND role = 'Student'
-                    AND active = 1
-                """, Long.class, email)
-                .stream()
-                .findFirst();
     }
 
     public Optional<Long> findCategoryId(String name) {
@@ -187,6 +179,79 @@ public class SubmitReportRepository {
                 recommendation.priority(),
                 departmentId,
                 recommendation.explanation()
+        );
+    }
+
+    // Compare against open reports that are not already confirmed duplicates.
+    public List<Issue> findOpenPrimaryIssues() {
+        return jdbc.query("""
+                SELECT
+                    report.id,
+                    report.description,
+                    report.additional_comments,
+                    location.building,
+                    COALESCE(
+                        final_category.name,
+                        student_category.name
+                    ) AS category,
+                    report.status,
+                    strftime(
+                        '%Y-%m-%dT%H:%M:%fZ',
+                        report.created_at
+                    ) AS createdAt
+                FROM issue_reports AS report
+                JOIN locations AS location
+                    ON location.id = report.location_id
+                JOIN categories AS student_category
+                    ON student_category.id = report.student_category_id
+                LEFT JOIN categories AS final_category
+                    ON final_category.id = report.final_category_id
+                WHERE report.status IN (
+                    'Submitted',
+                    'Pending',
+                    'Assigned',
+                    'In Progress'
+                )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM duplicate_candidates AS duplicate
+                    WHERE duplicate.candidate_report_id = report.id
+                        AND duplicate.decision = 'Confirmed'
+                )
+                """,
+                (row, rowNumber) -> new Issue(
+                        row.getLong("id"),
+                        row.getString("description"),
+                        row.getString("additional_comments"),
+                        row.getString("building"),
+                        row.getString("category"),
+                        IssueStatus.fromText(row.getString("status")),
+                        Instant.parse(row.getString("createdAt"))
+                )
+        );
+    }
+
+    // Store the score without replacing an existing review decision.
+    public void insertDuplicateCandidate(DuplicateCandidate candidate) {
+        jdbc.update("""
+                INSERT INTO duplicate_candidates (
+                    issue_report_id,
+                    candidate_report_id,
+                    similarity
+                )
+                VALUES (?, ?, ?)
+                ON CONFLICT (
+                    issue_report_id,
+                    candidate_report_id
+                ) DO UPDATE SET
+                    similarity = COALESCE(
+                        duplicate_candidates.similarity,
+                        excluded.similarity
+                    )
+                """,
+                candidate.issueReportId(),
+                candidate.candidateReportId(),
+                candidate.similarity()
         );
     }
 }

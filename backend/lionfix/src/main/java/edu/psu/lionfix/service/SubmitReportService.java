@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -22,6 +23,7 @@ import edu.psu.lionfix.repository.SubmitReportRepository;
 
 import notification.Notification;
 import notification.NotificationMessages;
+import triage.DuplicateCandidate;
 import triage.IClassifier;
 import triage.Issue;
 import triage.Recommendation;
@@ -39,7 +41,6 @@ public class SubmitReportService {
     private final TransactionTemplate transaction;
     private final CurrentUserService currentUser;
 
-    // Preserve the existing replaceable classifier interface.
     private final IClassifier classifier = new RuleBasedClassifier();
 
     private final Path uploadDirectory = Path.of("../../uploads")
@@ -88,7 +89,6 @@ public class SubmitReportService {
             NewReport report,
             ReportPhoto upload) throws IOException {
 
-        // Use the active student identified by the authenticated session.
         long studentId = currentUser.requireRole("Student").id();
 
         ReportValidator validator = new ReportValidator(
@@ -165,12 +165,15 @@ public class SubmitReportService {
                 repository.insertNotification(notification);
                 saveRecommendation(newReportId, report);
 
+                // Detect and store Pending candidates during submission.
+                saveDuplicateCandidates(newReportId);
+
                 return newReportId;
             });
 
             return reportId;
         } catch (IOException | RuntimeException exception) {
-            // Compensate for the file write if submission fails.
+            // Remove the uploaded file if submission fails.
             if (photoPath != null) {
                 try {
                     Files.deleteIfExists(photoPath);
@@ -229,5 +232,27 @@ public class SubmitReportService {
                 departmentId,
                 recommendation
         );
+    }
+
+    // Reuse the existing detector and the report's stored creation time.
+    private void saveDuplicateCandidates(long reportId) {
+        List<Issue> issues = repository.findOpenPrimaryIssues();
+
+        Issue submittedIssue = issues.stream()
+                .filter(issue -> issue.id() == reportId)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "The submitted report could not be loaded for duplicate detection."
+                ));
+
+        List<DuplicateCandidate> candidates =
+                classifier.findDuplicateCandidates(
+                        submittedIssue,
+                        issues
+                );
+
+        for (DuplicateCandidate candidate : candidates) {
+            repository.insertDuplicateCandidate(candidate);
+        }
     }
 }

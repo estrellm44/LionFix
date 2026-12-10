@@ -57,6 +57,34 @@ public class AssignmentService {
         long administratorId =
                 currentUser.requireRole("Administrator").id();
 
+        AssignmentRepository.ReportData report =
+                repository.findReport(reportId)
+                        .orElseThrow(() -> new AssignmentException(
+                                404,
+                                "Request not found"
+                        ));
+
+        // A confirmed duplicate must be managed through its primary report.
+        Long primaryReportId = repository
+                .findConfirmedPrimaryId(reportId)
+                .orElse(null);
+
+        if (primaryReportId != null) {
+            throw new AssignmentException(
+                    409,
+                    "This report is linked to LF-" + primaryReportId
+                            + ". Manage classification and assignment "
+                            + "through the primary report."
+            );
+        }
+
+        if (repository.hasCurrentAssignment(reportId)) {
+            throw new AssignmentException(
+                    409,
+                    "This report already has a staff assignment."
+            );
+        }
+
         String category = trimmed(input.category());
         String priority = trimmed(input.priority());
         String department = trimmed(input.department());
@@ -101,20 +129,6 @@ public class AssignmentService {
             );
         }
 
-        AssignmentRepository.ReportData report =
-                repository.findReport(reportId)
-                        .orElseThrow(() -> new AssignmentException(
-                                404,
-                                "Request not found"
-                        ));
-
-        if (repository.hasCurrentAssignment(reportId)) {
-            throw new AssignmentException(
-                    409,
-                    "This report already has a staff assignment."
-            );
-        }
-
         AssignmentRules rules = new AssignmentRules(
                 new HashSet<>(repository.findDepartmentNames())
         );
@@ -144,6 +158,14 @@ public class AssignmentService {
                 departmentId,
                 decision.newStatus().displayName(),
                 report.status()
+        );
+
+        System.out.printf(
+                "Assignment: report=%d, oldStatus=[%s], newStatus=[%s], updated=%d%n",
+                reportId,
+                report.status(),
+                decision.newStatus().displayName(),
+                updated
         );
 
         if (updated != 1) {

@@ -220,6 +220,9 @@ CREATE TABLE IF NOT EXISTS duplicate_candidates (
     issue_report_id INTEGER NOT NULL,
     candidate_report_id INTEGER NOT NULL,
 
+    similarity REAL
+        CHECK (similarity >= 0.0 AND similarity <= 1.0),    
+
     decision TEXT NOT NULL DEFAULT 'Pending'
         CHECK (decision IN ('Pending', 'Confirmed', 'Dismissed')),
 
@@ -271,3 +274,43 @@ CREATE TABLE IF NOT EXISTS ai_recommendations (
     FOREIGN KEY (suggested_category_id) REFERENCES categories(id),
     FOREIGN KEY (suggested_department_id) REFERENCES departments(id)
 );
+
+-- Resolve confirmed duplicate links to the primary report's progress.
+CREATE VIEW IF NOT EXISTS report_progress AS
+WITH RECURSIVE
+parents AS (
+    SELECT
+        candidate_report_id AS duplicate_id,
+        MIN(issue_report_id) AS primary_id
+    FROM duplicate_candidates
+    WHERE decision = 'Confirmed'
+    GROUP BY candidate_report_id
+),
+ancestry (report_id, ancestor_id) AS (
+    SELECT id, id
+    FROM issue_reports
+
+    UNION
+
+    SELECT ancestry.report_id, parents.primary_id
+    FROM ancestry
+    JOIN parents
+        ON parents.duplicate_id = ancestry.ancestor_id
+),
+roots AS (
+    SELECT report_id, MIN(ancestor_id) AS root_id
+    FROM ancestry
+    GROUP BY report_id
+)
+SELECT
+    roots.report_id,
+    CASE
+        WHEN roots.root_id <> roots.report_id THEN roots.root_id
+        ELSE NULL
+    END AS primary_report_id,
+    primary_report.status,
+    primary_report.updated_at,
+    primary_report.resolution_note
+FROM roots
+JOIN issue_reports AS primary_report
+    ON primary_report.id = roots.root_id;

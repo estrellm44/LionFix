@@ -19,6 +19,7 @@ public class StudentRequestsRepository {
         this.jdbc = jdbc;
     }
 
+    // Load the student's reports using the primary report's progress when linked.
     public List<Map<String, Object>> findReports(String studentEmail) {
         return jdbc.queryForList("""
                 SELECT
@@ -31,9 +32,12 @@ public class StudentRequestsRepository {
                     location.campus,
                     location.building,
                     location.specific_location,
-                    report.status,
+                    progress.status AS status,
+                    progress.primary_report_id AS primaryReportId,
                     report.created_at AS createdTime
                 FROM issue_reports AS report
+                JOIN report_progress AS progress
+                    ON progress.report_id = report.id
                 JOIN users AS student
                     ON student.id = report.student_id
                 JOIN locations AS location
@@ -46,12 +50,13 @@ public class StudentRequestsRepository {
                     AND student.role = 'Student'
                     AND student.active = 1
                 ORDER BY
-                    CASE WHEN report.status = 'Closed' THEN 1 ELSE 0 END,
+                    CASE WHEN progress.status = 'Closed' THEN 1 ELSE 0 END,
                     report.created_at DESC,
                     report.id DESC
                 """, studentEmail);
     }
 
+    // Preserve ownership while displaying the linked primary report's progress.
     public Optional<Map<String, Object>> findReport(
             long reportId,
             String studentEmail) {
@@ -67,13 +72,16 @@ public class StudentRequestsRepository {
                     location.campus,
                     location.building,
                     location.specific_location,
-                    report.status,
+                    progress.status AS status,
+                    progress.primary_report_id AS primaryReportId,
                     report.additional_comments AS additionalComments,
                     report.observed_at AS observedTime,
                     report.created_at AS createdTime,
-                    report.updated_at AS updatedTime,
-                    report.resolution_note AS resolutionNote
+                    progress.updated_at AS updatedTime,
+                    progress.resolution_note AS resolutionNote
                 FROM issue_reports AS report
+                JOIN report_progress AS progress
+                    ON progress.report_id = report.id
                 JOIN users AS student
                     ON student.id = report.student_id
                 JOIN locations AS location
@@ -91,6 +99,7 @@ public class StudentRequestsRepository {
                 .findFirst();
     }
 
+    // Keep conversations associated with the student's original report.
     public List<Map<String, Object>> findMessages(long reportId) {
         return jdbc.queryForList("""
                 SELECT

@@ -48,13 +48,16 @@ public class AdminRequestsRepository {
                     report.additional_comments AS additionalComments,
                     report.observed_at AS observedTime,
                     report.created_at AS createdTime,
-                    report.updated_at AS updatedTime,
+                    progress.updated_at AS updatedTime,
                     report.priority,
-                    report.status,
-                    report.resolution_note AS resolutionNote,
+                    progress.status AS status,
+                    progress.resolution_note AS resolutionNote,
+                    progress.primary_report_id AS primaryReportId,
                     department.name AS department,
                     assignment.staff_user_id AS assignedStaffId
                 FROM issue_reports AS report
+                JOIN report_progress AS progress
+                    ON progress.report_id = report.id
                 JOIN locations AS location
                     ON location.id = report.location_id
                 JOIN categories AS student_category
@@ -157,7 +160,13 @@ public class AdminRequestsRepository {
                 LEFT JOIN assignments AS assignment
                     ON assignment.issue_report_id = report.id
                     AND assignment.ended_at IS NULL
-                WHERE report.id = ?
+                    WHERE report.id = ?
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM duplicate_candidates AS duplicate
+                        WHERE duplicate.candidate_report_id = report.id
+                            AND duplicate.decision = 'Confirmed'
+                    )    
                 """,
                 (row, rowNumber) -> {
                     Number staffId =
@@ -180,6 +189,12 @@ public class AdminRequestsRepository {
                     updated_at = strftime('%Y-%m-%d %H:%M', 'now')
                 WHERE id = ?
                     AND status = 'Resolved'
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM duplicate_candidates AS duplicate
+                        WHERE duplicate.candidate_report_id = issue_reports.id
+                            AND duplicate.decision = 'Confirmed'
+                    )        
                 """, status, reportId);
     }
 

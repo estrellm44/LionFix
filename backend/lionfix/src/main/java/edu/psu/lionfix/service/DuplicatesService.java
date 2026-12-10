@@ -1,5 +1,6 @@
 package edu.psu.lionfix.service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
@@ -9,18 +10,19 @@ import org.springframework.transaction.annotation.Transactional;
 import edu.psu.lionfix.dto.DuplicateRequest;
 import edu.psu.lionfix.repository.DuplicatesRepository;
 
-import triage.DuplicateCandidate;
-import triage.IClassifier;
-import triage.Issue;
-import triage.RuleBasedClassifier;
+import duplicate.DuplicateRecord;
+import duplicate.DuplicateReview;
+import duplicate.ReviewResult;
+import workflow.Actor;
+import workflow.IssueStatus;
+import workflow.Role;
 
-// Coordinate duplicate detection and administrator decisions.
+// Load saved duplicate candidates and coordinate administrator decisions.
 @Service
 public class DuplicatesService {
 
     private final DuplicatesRepository repository;
     private final CurrentUserService currentUser;
-    private final IClassifier classifier = new RuleBasedClassifier();
 
     public DuplicatesService(
             DuplicatesRepository repository,
@@ -30,7 +32,6 @@ public class DuplicatesService {
         this.currentUser = currentUser;
     }
 
-    // Carry an operation failure back to the controller.
     public static class DuplicateException extends RuntimeException {
 
         private final int statusCode;
@@ -45,40 +46,21 @@ public class DuplicatesService {
         }
     }
 
-    @Transactional
+    // Submission creates candidates; review loads the saved results.
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> findDuplicates(long reportId) {
         requireAdministrator();
 
-        List<Issue> issues = repository.findIssues();
-
-        Issue selectedIssue = issues.stream()
-                .filter(issue -> issue.id() == reportId)
-                .findFirst()
+        repository.findReportStatus(reportId)
                 .orElseThrow(() -> new DuplicateException(
                         404,
                         "Request not found"
                 ));
 
-        // Detect new candidates only while the selected report is open.
-        if (selectedIssue.isOpen()) {
-            List<DuplicateCandidate> candidates =
-                    classifier.findDuplicateCandidates(
-                            selectedIssue,
-                            issues
-                    );
-
-            for (DuplicateCandidate candidate : candidates) {
-                repository.insertCandidate(
-                        candidate.issueReportId(),
-                        candidate.candidateReportId()
-                );
-            }
-        }
-
         return repository.findCandidates(reportId);
     }
 
-    // Confirm or dismiss a candidate while keeping both reports separate.
+    // Apply the teammate's review rules and save the accepted decision.
     @Transactional
     public Map<String, String> saveDuplicateDecision(
             long reportId,
@@ -96,29 +78,84 @@ public class DuplicatesService {
             );
         }
 
-        int updated = repository.updateDecision(
-                reportId,
-                candidateId,
-                input.decision(),
-                administratorId
+        DuplicateRecord candidate = repository
+                .findCandidate(reportId, candidateId)
+                .orElseThrow(() -> new DuplicateException(
+                        404,
+                        "Duplicate candidate not found"
+                ));
+
+        Actor reviewer = new Actor(
+                administratorId,
+                Role.ADMINISTRATOR
         );
+
+        ReviewResult result;
+
+        if ("Confirmed".equals(input.decision())) {
+            IssueStatus duplicateStatus = repository
+                    .findReportStatus(candidate.duplicateReportId())
+                    .orElseThrow(() -> new DuplicateException(
+                            404,
+                            "Request not found"
+                    ));
+
+            // Confirmed duplicates must not already have an assignment.
+            if (repository.hasCurrentAssignment(
+                    candidate.duplicateReportId())) {
+
+                throw new DuplicateException(
+                        409,
+                        "This report already has a staff assignment."
+                );
+            }
+
+            // Each duplicate must follow a single primary report.
+            if (repository.hasConfirmedPrimary(
+                    candidate.duplicateReportId())) {
+
+                throw new DuplicateException(
+                        409,
+                        "This report is already linked to a primary report."
+                );
+            }
+
+            result = DuplicateReview.confirm(
+                    candidate,
+                    duplicateStatus,
+                    reviewer,
+                    Instant.now()
+            );
+        } else {
+            result = DuplicateReview.dismiss(
+                    candidate,
+                    reviewer,
+                    Instant.now()
+            );
+        }
+
+        if (result.rejected()) {
+            throw new DuplicateException(
+                    result.httpStatus(),
+                    result.message()
+            );
+        }
+
+        int updated = repository.saveDecision(result.record());
 
         if (updated != 1) {
             throw new DuplicateException(
-                    404,
-                    "Duplicate candidate not found"
+                    409,
+                    "The candidate changed. Refresh before trying again."
             );
         }
 
         return Map.of(
-                "decision", input.decision(),
-                "message", "Confirmed".equals(input.decision())
-                        ? "Reports linked. Both reports will continue."
-                        : "Marked as not a duplicate."
+                "decision", result.record().decision().displayName(),
+                "message", result.message()
         );
     }
 
-    // Verify the signed-in administrator and return their account ID.
     private long requireAdministrator() {
         return currentUser.requireRole("Administrator").id();
     }

@@ -5,7 +5,6 @@ import java.util.Map;
 
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -15,7 +14,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import edu.psu.lionfix.dto.AssignmentRequest;
 import edu.psu.lionfix.dto.ResolutionRequest;
@@ -52,20 +50,13 @@ public class AdminRequestsController {
             @PathVariable("id") long id,
             @RequestBody AssignmentRequest input) {
 
-        try {
-            AssignmentService.AssignmentResult result =
-                    assignmentService.assignReport(id, input);
+        AssignmentService.AssignmentResult result =
+                assignmentService.assignReport(id, input);
 
-            return Map.of(
-                    "status", result.status(),
-                    "message", result.message()
-            );
-        } catch (AssignmentService.AssignmentException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.valueOf(exception.statusCode()),
-                    exception.getMessage()
-            );
-        }
+        return Map.of(
+                "status", result.status(),
+                "message", result.message()
+        );
     }
 
     @PatchMapping("/api/administrator/issues/{id}/resolution")
@@ -94,7 +85,16 @@ public class AdminRequestsController {
                 .body(photo);
     }
 
-    // Translate service failures into the existing HTTP error responses.
+    // Return the specific assignment failure to the frontend.
+    @ExceptionHandler(AssignmentService.AssignmentException.class)
+    public ResponseEntity<Map<String, String>> handleAssignmentException(
+            AssignmentService.AssignmentException exception) {
+
+        return ResponseEntity.status(exception.statusCode())
+                .body(Map.of("detail", exception.getMessage()));
+    }
+
+    // Return the specific resolution review failure to the frontend.
     @ExceptionHandler(AdminRequestsService.ReviewException.class)
     public ResponseEntity<Map<String, String>> handleReviewException(
             AdminRequestsService.ReviewException exception) {
