@@ -12,13 +12,15 @@ Reporting a campus issue can mean finding the right department and following up 
 
 ## Screenshots
 
-The screenshots show the running application with fictional demo data.
+Application preview using demonstration data.
 
 | Student report tracking | Staff assignment queue |
 | --- | --- |
 | ![Student dashboard with report filters and tracking IDs](docs/screenshots/student-dashboard.png) | ![Staff queue with an assigned report and first-response deadline](docs/screenshots/staff-dashboard.png) |
 
-![Administrator reviewing a report, its suggested classification, and a possible duplicate](docs/screenshots/administrator-review.png)
+| Administrator report review |
+| --- |
+| ![Administrator reviewing a report, its suggested classification, and a possible duplicate](docs/screenshots/administrator-review.png) |
 
 ## Getting Started
 
@@ -27,7 +29,7 @@ The screenshots show the running application with fictional demo data.
 - JDK 25, the `sqlite3` command-line tool, and a browser.
 - For the commands below, a macOS or Linux shell, `curl` or `wget`, and `unzip`. The Maven Wrapper downloads Maven and project dependencies on the first run, which requires access to Maven Central.
 
-### 1. Initialize a fresh demo database
+### 1. Initialize the Database
 
 From the repository root, run:
 
@@ -63,7 +65,7 @@ Open [http://127.0.0.1:8080/login.html](http://127.0.0.1:8080/login.html). If po
 
 Start the app from `backend/lionfix` so it can locate the frontend, database, and uploads.
 
-### 3. Try the demo
+### 3. Try the Demo
 
 | Role | Example email |
 | --- | --- |
@@ -86,40 +88,43 @@ Spring Boot serves the pages and REST API. Services apply workflow rules, reposi
 
 ```mermaid
 flowchart LR
-    Browser["Browser: HTML, CSS, JavaScript"]
+    Browser["Browser<br/>HTML, CSS, JavaScript"]
     Security["Spring Security"]
-    Controllers["REST controllers"]
-    Services["Services and workflow rules"]
-    Repositories["Spring JDBC repositories"]
+    Controllers["REST Controllers"]
+    Services["Service Layer"]
+    Repositories["Spring JDBC"]
     SQLite[("SQLite")]
-    Uploads["Local photo storage"]
+    Uploads["Photo Storage"]
+    Frontend["Static Frontend"]
 
-    Browser -->|"HTTP, JSON, multipart uploads"| Security
+    Browser -->|HTTP| Security
     Security --> Controllers
-    Security --> StaticPages["Static frontend"]
-    StaticPages --> Browser
+    Security --> Frontend
+    Frontend --> Browser
     Controllers --> Services
     Services --> Repositories
     Repositories --> SQLite
     Services --> Uploads
 ```
 
-### Request lifecycle
+### Request Lifecycle
 
 ```mermaid
 stateDiagram-v2
+    direction LR
     state "In Progress" as InProgress
+
     [*] --> Submitted
-    Submitted --> Pending: Administrator keeps pending
-    Submitted --> Assigned: Administrator assigns staff
-    Pending --> Assigned: Administrator assigns staff
-    Assigned --> InProgress: Assigned staff starts work
-    InProgress --> Resolved: Assigned staff records resolution
-    Resolved --> Closed: Administrator closes
-    Resolved --> InProgress: Administrator returns for more work
+    Submitted --> Pending: Hold
+    Submitted --> Assigned: Assign
+    Pending --> Assigned: Assign
+    Assigned --> InProgress: Start work
+    InProgress --> Resolved: Resolve
+    Resolved --> Closed: Close
+    Resolved --> InProgress: Return for work
 ```
 
-A confirmed duplicate follows the progress of its primary report.
+Administrators review, assign, and close reports. Assigned staff manage progress and resolution. A confirmed duplicate follows the progress of its primary report.
 
 ## Project Structure
 
@@ -129,7 +134,7 @@ A confirmed duplicate follows the progress of its primary report.
 | `backend/lionfix/` | Spring Boot application, Java workflow rules, Maven Wrapper, and tests |
 | `database/` | SQLite schema and fictional demo data scripts |
 | `uploads/` | Local photo storage |
-| `docs/screenshots/` | Screenshots captured from a disposable demo instance |
+| `docs/screenshots/` | Application screenshots |
 
 ## Testing
 
@@ -161,9 +166,9 @@ For the optional frontend syntax check, run this from the repository root with N
 
 ## Contributors
 
-- Charles Verna
 - Meldies Estrella
 - Nirav Patel
+- Charles Verna
 - Edward Richmond
 
-Developed as part of the Software Engineering program at The Pennsylvania State University.
+SWENG 411 | The Pennsylvania State University
