@@ -21,15 +21,34 @@ async function sendAdminRequest(url, options) {
     });
 }
 
-// Load reports and staff accounts from SQLite through the backend.
+// Read backend responses and preserve their error messages.
+async function readResponse(response, fallbackMessage) {
+    const result = await response.json().catch(function () {
+        return null;
+    });
+
+    if (!response.ok) {
+        throw new Error(
+            result?.detail ||
+            result?.message ||
+            fallbackMessage
+        );
+    }
+
+    return result;
+}
+
+// Load reports and staff accounts through the backend.
 let requests = [];
 let staffMembers = [];
 
 // Queue and review elements.
 const newQueueButton = document.getElementById("new-queue-button");
-const resolvedQueueButton = document.getElementById("resolved-queue-button");
+const resolvedQueueButton =
+    document.getElementById("resolved-queue-button");
 const newQueueCount = document.getElementById("new-queue-count");
-const resolvedQueueCount = document.getElementById("resolved-queue-count");
+const resolvedQueueCount =
+    document.getElementById("resolved-queue-count");
 const queueHeading = document.getElementById("queue-heading");
 const queueEmpty = document.getElementById("administrator-queue-empty");
 const issuesList = document.getElementById("administrator-issues-list");
@@ -38,7 +57,6 @@ const reviewSection = document.getElementById("administrator-review");
 // Classification controls.
 const classificationForm =
     document.getElementById("administrator-classification-form");
-
 const categorySelect = document.getElementById("review-final-category");
 const prioritySelect = document.getElementById("review-final-priority");
 const keepStudentButton = document.getElementById("keep-student-choice");
@@ -51,8 +69,9 @@ const administratorReportsPerPage = 10;
 let administratorCurrentPage = 1;
 let administratorTotalPages = 1;
 
-// Ignore outdated duplicate responses when another report is opened.
+// Ignore outdated responses.
 let duplicateLookupVersion = 0;
+let analyticsLookupVersion = 0;
 
 // Create pagination controls below the report table.
 const administratorPagination = document.createElement("div");
@@ -83,26 +102,10 @@ issuesList.closest(".administrator-table-wrap")
 
 // Check whether a value exists in a dropdown.
 function hasOption(select, value) {
-    return Boolean(value) && Array.from(select.options).some(function (option) {
-        return option.value === value;
-    });
-}
-
-// Read a backend response and show its error message when available.
-async function readResponse(response, fallbackMessage) {
-    const result = await response.json().catch(function () {
-        return null;
-    });
-
-    if (!response.ok) {
-        throw new Error(
-            result?.detail ||
-            result?.message ||
-            fallbackMessage
-        );
-    }
-
-    return result;
+    return Boolean(value) &&
+        Array.from(select.options).some(function (option) {
+            return option.value === value;
+        });
 }
 
 // Display one page from the selected report queue.
@@ -110,6 +113,9 @@ function displayAdministratorIssues() {
     displayAnalytics();
     issuesList.replaceChildren();
     reviewSection.hidden = true;
+
+    // Prevent an old duplicate response from changing the hidden review.
+    duplicateLookupVersion++;
 
     const unassignedReports = requests.filter(function (request) {
         return request.primaryReportId == null &&
@@ -125,7 +131,6 @@ function displayAdministratorIssues() {
             request.status === "Resolved";
     });
 
-    // Counts include all matching reports.
     newQueueCount.textContent = unassignedReports.length;
     resolvedQueueCount.textContent = resolvedReports.length;
 
@@ -156,7 +161,6 @@ function displayAdministratorIssues() {
         Math.ceil(queueReports.length / administratorReportsPerPage)
     );
 
-    // Keep the page valid when assignment or closure removes a report.
     administratorCurrentPage = Math.max(
         1,
         Math.min(administratorCurrentPage, administratorTotalPages)
@@ -269,7 +273,6 @@ function openReportReview(selectedRequest) {
         selectedRequest.additionalComments?.trim() ||
         "No additional comments provided.";
 
-    // Display the attached photo when one exists.
     const attachment = document.getElementById("review-attachment");
     const image = document.getElementById("review-attachment-image");
 
@@ -281,14 +284,12 @@ function openReportReview(selectedRequest) {
         image.removeAttribute("src");
     }
 
-    // Restore current classification choices.
     categorySelect.value = selectedRequest.category || "";
     prioritySelect.value = selectedRequest.priority || "";
     feedback.textContent = "";
 
     classificationForm.hidden = selectedRequest.status === "Resolved";
 
-    // Assignment controls.
     const departmentSelect = document.getElementById("review-department");
     const staffSelect = document.getElementById("review-staff");
     const assignButton = document.getElementById("assign-staff-button");
@@ -297,7 +298,7 @@ function openReportReview(selectedRequest) {
 
     let savingAssignment = false;
 
-    // Display available staff belonging to the selected department.
+    // Display available staff in the selected department.
     function displayDepartmentStaff() {
         staffSelect.replaceChildren();
         assignButton.disabled = true;
@@ -339,11 +340,9 @@ function openReportReview(selectedRequest) {
     departmentSelect.onchange = displayDepartmentStaff;
 
     staffSelect.onchange = function () {
-        assignButton.disabled =
-            savingAssignment || !staffSelect.value;
+        assignButton.disabled = savingAssignment || !staffSelect.value;
     };
 
-    // Display the recommendation saved by the classifier.
     const recommendation = selectedRequest.aiRecommendation;
 
     document.getElementById("review-ai-category").textContent =
@@ -368,7 +367,6 @@ function openReportReview(selectedRequest) {
             : "Choose a category from the list.";
     };
 
-    // Copy suggested choices while leaving the administrator in control.
     useAiButton.onclick = function () {
         if (!recommendation) {
             return;
@@ -394,7 +392,6 @@ function openReportReview(selectedRequest) {
             return;
         }
 
-        // Keep pending accepts incomplete choices.
         if (!keepPending) {
             const reviewFields = [
                 categorySelect,
@@ -461,13 +458,11 @@ function openReportReview(selectedRequest) {
         }
     }
 
-    // Assign staff when the classification form is submitted.
     classificationForm.onsubmit = function (event) {
         event.preventDefault();
         saveAssignment(false);
     };
 
-    // Save incomplete choices and keep the report pending.
     pendingButton.onclick = function () {
         saveAssignment(true);
     };
@@ -480,16 +475,12 @@ function openReportReview(selectedRequest) {
 function configureResolutionReview(selectedRequest) {
     const resolutionReview =
         document.getElementById("administrator-resolution-review");
-
     const resolutionForm =
         document.getElementById("administrator-resolution-form");
-
     const resolutionDecision =
         document.getElementById("review-resolution-decision");
-
     const resolutionComment =
         document.getElementById("review-resolution-comment");
-
     const resolutionFeedback =
         document.getElementById("resolution-review-feedback");
 
@@ -506,7 +497,6 @@ function configureResolutionReview(selectedRequest) {
     resolutionDecision.onchange = function () {
         resolutionComment.required =
             resolutionDecision.value === "In Progress";
-
         resolutionComment.setCustomValidity("");
     };
 
@@ -581,8 +571,7 @@ function configureResolutionReview(selectedRequest) {
     };
 }
 
-// Load saved duplicate candidates and display their similarity scores.
-// Older pairs without a saved score show “Similarity unavailable.”
+// Load saved duplicate candidates and their similarity scores.
 async function loadDuplicateCandidates(requestId) {
     const version = ++duplicateLookupVersion;
     const section = document.getElementById("review-duplicate");
@@ -632,7 +621,6 @@ async function loadDuplicateCandidates(requestId) {
                 `LF-${candidate.requestId} · ${candidate.description}`;
 
             const similarity = document.createElement("p");
-
             const score = candidate.similarity == null
                 ? NaN
                 : Number(candidate.similarity);
@@ -679,7 +667,6 @@ async function loadDuplicateCandidates(requestId) {
             result.setAttribute("role", "status");
 
             actions.append(confirmButton, " ", dismissButton);
-
             card.append(
                 title,
                 similarity,
@@ -738,11 +725,13 @@ async function loadDuplicateCandidates(requestId) {
                     candidate.decision = body.decision;
                     saving = false;
                     displayDecision();
+
+                    // Linking changes the analytics denominator.
+                    loadAnalytics();
                 } catch (error) {
                     console.error(error);
                     saving = false;
                     displayDecision();
-
                     result.textContent = error.message;
                 }
             }
@@ -769,11 +758,9 @@ async function loadDuplicateCandidates(requestId) {
 
 // Staff account table and forms.
 const usersList = document.getElementById("administrator-users-list");
-
 const createStaffForm = document.getElementById("create-staff-form");
 const createStaffFeedback =
     document.getElementById("create-staff-feedback");
-
 const editStaffForm = document.getElementById("edit-staff-form");
 const editStaffName = document.getElementById("edit-staff-name");
 const editStaffEmail = document.getElementById("edit-staff-email");
@@ -786,7 +773,6 @@ const cancelStaffEdit = document.getElementById("cancel-staff-edit");
 let editingStaffId = null;
 let savingStaffAccount = false;
 
-// Display account status feedback above the table.
 const staffAccountFeedback = document.createElement("p");
 staffAccountFeedback.setAttribute("role", "status");
 
@@ -834,10 +820,8 @@ function setStaffSaving(saving) {
 
     createStaffForm.querySelector('button[type="submit"]').disabled =
         saving;
-
     editStaffForm.querySelector('button[type="submit"]').disabled =
         saving;
-
     cancelStaffEdit.disabled = saving;
 
     usersList.querySelectorAll("button").forEach(function (button) {
@@ -859,10 +843,8 @@ function displayStaffAccounts() {
 
         row.insertCell().textContent =
             staff.department || "No department";
-
         row.insertCell().textContent =
             staff.available ? "Available" : "Unavailable";
-
         row.insertCell().textContent =
             staff.active ? "Active" : "Inactive";
 
@@ -870,7 +852,6 @@ function displayStaffAccounts() {
         editButton.type = "button";
         editButton.textContent = "Edit";
         editButton.disabled = savingStaffAccount;
-
         editButton.setAttribute(
             "aria-label",
             `Edit account for ${staff.name}`
@@ -885,7 +866,6 @@ function displayStaffAccounts() {
         toggleButton.textContent =
             staff.active ? "Deactivate" : "Activate";
         toggleButton.disabled = savingStaffAccount;
-
         toggleButton.setAttribute(
             "aria-label",
             `${toggleButton.textContent} account for ${staff.name}`
@@ -910,7 +890,6 @@ function displayStaffAccounts() {
                 await refreshStaffAccounts();
             } catch (error) {
                 console.error(error);
-
                 staffAccountFeedback.textContent =
                     `${error.message} Refresh to check the current account status.`;
             } finally {
@@ -939,8 +918,6 @@ createStaffForm.addEventListener("submit", async function (event) {
 
     const name = nameInput.value.trim();
     const email = emailInput.value.trim().toLowerCase();
-
-    // Preserve the password exactly as entered.
     const password = passwordInput.value;
 
     createStaffFeedback.textContent = "";
@@ -988,7 +965,6 @@ createStaffForm.addEventListener("submit", async function (event) {
         await refreshStaffAccounts();
     } catch (error) {
         console.error(error);
-
         createStaffFeedback.textContent =
             `${error.message} Refresh the account list before retrying.`;
     } finally {
@@ -996,7 +972,7 @@ createStaffForm.addEventListener("submit", async function (event) {
     }
 });
 
-// Clear any custom password validation when the value changes.
+// Clear custom password validation when the value changes.
 document.getElementById("new-staff-password")
     .addEventListener("input", function (event) {
         event.target.setCustomValidity("");
@@ -1068,7 +1044,6 @@ editStaffForm.addEventListener("submit", async function (event) {
         await refreshStaffAccounts();
     } catch (error) {
         console.error(error);
-
         editStaffFeedback.textContent =
             `${error.message} Refresh to check the saved account details.`;
     } finally {
@@ -1076,7 +1051,7 @@ editStaffForm.addEventListener("submit", async function (event) {
     }
 });
 
-// Calculate analytics using all loaded reports.
+// Display the original overview counts from all loaded reports.
 function displayAnalytics() {
     const unassigned = requests.filter(function (request) {
         return request.primaryReportId == null &&
@@ -1098,24 +1073,116 @@ function displayAnalytics() {
 
     document.getElementById("analytics-total").textContent =
         requests.length;
-
     document.getElementById("analytics-unassigned").textContent =
         unassigned;
-
     document.getElementById("analytics-resolved").textContent =
         resolved;
-
     document.getElementById("analytics-closed").textContent =
         closed;
 }
 
-// Load database reports and staff before displaying the dashboard.
+// Load the agreed analytics from the backend.
+async function loadAnalytics() {
+    const version = ++analyticsLookupVersion;
+    const analyticsFeedback =
+        document.getElementById("analytics-feedback");
+
+    // Keep the rest of the dashboard usable before its HTML is updated.
+    if (!analyticsFeedback) {
+        return;
+    }
+
+    const metricIds = [
+        "analytics-month",
+        "analytics-resolution-rate",
+        "analytics-average-close"
+    ];
+
+    analyticsFeedback.textContent = "Loading analytics...";
+
+    metricIds.forEach(function (id) {
+        const element = document.getElementById(id);
+
+        if (element) {
+            element.textContent = "—";
+        }
+    });
+
+    try {
+        const response = await fetch("/api/administrator/analytics", {
+            cache: "no-store"
+        });
+
+        const analytics = await readResponse(
+            response,
+            "Unable to load analytics."
+        );
+
+        if (version !== analyticsLookupVersion) {
+            return;
+        }
+
+        document.getElementById("analytics-month").textContent =
+            analytics.reportsThisMonth;
+
+        document.getElementById("analytics-resolution-rate").textContent =
+            analytics.resolutionRate == null
+                ? "Not available"
+                : `${Number(analytics.resolutionRate).toFixed(1)}%`;
+
+        const average =
+            document.getElementById("analytics-average-close");
+
+        if (analytics.averageHoursToClose == null) {
+            average.textContent = "Not available";
+        } else {
+            const hours = Number(analytics.averageHoursToClose);
+
+            average.textContent = hours < 1
+                ? `${(hours * 60).toFixed(1)} minutes`
+                : `${hours.toFixed(1)} hours`;
+        }
+
+        document.getElementById("analytics-sla").textContent =
+            analytics.slaStatus || "Not configured";
+
+        const count = Number(analytics.completionSampleSize);
+
+        analyticsFeedback.textContent = count === 0
+            ? "No closed reports have recorded completion times yet."
+            : `Average time to close is based on ${count} ` +
+                `${count === 1 ? "report" : "reports"} with recorded completion times.`;
+    } catch (error) {
+        console.error(error);
+
+        if (version !== analyticsLookupVersion) {
+            return;
+        }
+
+        metricIds.forEach(function (id) {
+            const element = document.getElementById(id);
+
+            if (element) {
+                element.textContent = "—";
+            }
+        });
+
+        analyticsFeedback.textContent =
+            "Unable to load analytics. Please try refreshing.";
+    }
+}
+
+// Load reports and staff before displaying the dashboard.
 async function loadAdministratorIssues() {
+    // Analytics failure does not prevent the report queues from loading.
+    loadAnalytics();
+
     administratorPagination.hidden = true;
     queueEmpty.textContent = "Loading reports...";
     queueEmpty.hidden = false;
     issuesList.closest("table").hidden = true;
     reviewSection.hidden = true;
+    duplicateLookupVersion++;
 
     try {
         const [reportsResponse, staffResponse] = await Promise.all([
@@ -1144,10 +1211,19 @@ async function loadAdministratorIssues() {
 
         queueEmpty.textContent =
             "Unable to load reports. Please try refreshing.";
-
         queueEmpty.hidden = false;
+
         newQueueCount.textContent = "—";
         resolvedQueueCount.textContent = "—";
+
+        [
+            "analytics-total",
+            "analytics-unassigned",
+            "analytics-resolved",
+            "analytics-closed"
+        ].forEach(function (id) {
+            document.getElementById(id).textContent = "—";
+        });
     }
 }
 
