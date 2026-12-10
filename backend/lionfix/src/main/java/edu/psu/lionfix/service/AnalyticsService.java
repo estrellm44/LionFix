@@ -1,5 +1,6 @@
 package edu.psu.lionfix.service;
 
+import java.time.Instant;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -12,7 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import edu.psu.lionfix.repository.AnalyticsRepository;
 
-// Apply the prototype's agreed analytics definitions.
+import sla.ResponseSla;
+
+// Apply the prototype's agreed analytics and response SLA definitions.
 @Service
 public class AnalyticsService {
 
@@ -68,7 +71,6 @@ public class AnalyticsService {
         overview.put("totalReports", values.get("totalReports"));
         overview.put("reportsThisMonth", values.get("reportsThisMonth"));
 
-        // Linked duplicates are excluded from the resolution rate.
         overview.put(
                 "resolutionRate",
                 primaryReports == 0
@@ -76,7 +78,6 @@ public class AnalyticsService {
                         : resolvedReports * 100.0 / primaryReports
         );
 
-        // Response time runs from submission to the first In Progress entry.
         overview.put(
                 "averageResponseHours",
                 averageHours == null
@@ -89,10 +90,80 @@ public class AnalyticsService {
                 values.get("responseSampleSize")
         );
 
-        // SLA targets have not been defined for the prototype.
-        overview.put("slaCompliance", null);
-        overview.put("slaStatus", "Not configured");
+        addSlaOverview(overview, Instant.now());
 
         return overview;
+    }
+
+    private void addSlaOverview(
+            Map<String, Object> overview,
+            Instant now) {
+
+        long met = 0;
+        long missed = 0;
+        long awaitingResponse = 0;
+        long overdue = 0;
+        long unavailableHistory = 0;
+
+        for (AnalyticsRepository.SlaReport report :
+                repository.findSlaReports()) {
+
+            if (report.submittedAt() == null) {
+                unavailableHistory++;
+                continue;
+            }
+
+            Instant deadline = ResponseSla.deadline(
+                    report.submittedAt(),
+                    report.priority()
+            );
+
+            Instant firstResponse = report.firstResponseAt();
+
+            if (firstResponse != null) {
+                if (firstResponse.isBefore(report.submittedAt())) {
+                    unavailableHistory++;
+                } else if (!firstResponse.isAfter(deadline)) {
+                    met++;
+                } else {
+                    missed++;
+                }
+
+                continue;
+            }
+
+            // Older reports already worked on may lack the original start.
+            boolean waitingForFirstResponse =
+                    "Submitted".equals(report.status())
+                            || "Pending".equals(report.status())
+                            || "Assigned".equals(report.status());
+
+            if (!waitingForFirstResponse) {
+                unavailableHistory++;
+                continue;
+            }
+
+            if (now.isAfter(deadline)) {
+                missed++;
+                overdue++;
+            } else {
+                awaitingResponse++;
+            }
+        }
+
+        long assessed = met + missed;
+
+        overview.put(
+                "slaCompliance",
+                assessed == 0 ? null : met * 100.0 / assessed
+        );
+
+        overview.put("slaStatus", "Configured");
+        overview.put("slaMet", met);
+        overview.put("slaMissed", missed);
+        overview.put("slaSampleSize", assessed);
+        overview.put("slaAwaitingResponse", awaitingResponse);
+        overview.put("slaOverdue", overdue);
+        overview.put("slaUnavailableHistory", unavailableHistory);
     }
 }

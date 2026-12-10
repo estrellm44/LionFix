@@ -76,16 +76,39 @@
                 </div>
             </dl>
 
-            <p>
-                Response time measures submission to the first time staff starts work.
-            </p>
+            <details class="analytics-explanation">
+                <summary>About these metrics</summary>
+            
+                <dl class="analytics-definitions">
+                    <div>
+                        <dt>Response time</dt>
+                        <dd>Submission → first staff start</dd>
+                    </div>
+            
+                    <div>
+                        <dt>Resolution rate</dt>
+                        <dd>Percentage resolved or closed</dd>
+                    </div>
+            
+                    <div>
+                        <dt>SLA targets</dt>
+                        <dd>High: 4h · Medium: 9h · Low: 27h</dd>
+                    </div>
+            
+                    <div>
+                        <dt>Working hours</dt>
+                        <dd>Weekdays, 8 a.m.–5 p.m. Eastern</dd>
+                    </div>
+                </dl>
+            
+                <p class="analytics-note">
+                    Holidays included. Linked duplicates excluded from rates and averages.
+                </p>
+            
+                <p id="analytics-sla-details"></p>
+                <p id="analytics-feedback" role="status"></p>
+            </details>            
 
-            <p>
-                Resolution rate includes resolved and closed reports.
-                Linked duplicates are excluded from rate and average.
-            </p>
-
-            <p id="analytics-feedback" role="status"></p>
         </section>
 
         <h1>Report review</h1>
@@ -186,6 +209,16 @@
                 <div class="ai-recommendations">
                     <h4>AI recommendations</h4>
                     <p>Review these suggestions before assigning staff.</p>
+
+                    <p
+                        id="review-manual-classification"
+                        role="status"
+                        hidden
+                    >
+                        Needs manual review: no reliable recommendation
+                        is available. Choose the category, priority,
+                        and department.
+                    </p>
 
                     <dl class="issue-details-grid">
                         <div>

@@ -1240,7 +1240,15 @@ async function loadAnalytics() {
         }
 
         document.getElementById("analytics-sla").textContent =
-            analytics.slaStatus || "Not configured";
+            analytics.slaCompliance == null
+                ? "Not enough data"
+                : `${Number(analytics.slaCompliance).toFixed(1)}%`;
+
+        document.getElementById("analytics-sla-details").textContent =
+            `${analytics.slaMet} met · ${analytics.slaMissed} missed · ` +
+            `${analytics.slaOverdue} currently overdue. ` +
+            `${analytics.slaAwaitingResponse} still within deadline. ` +
+            `${analytics.slaUnavailableHistory} excluded for missing history.`;
 
         const count = Number(analytics.responseSampleSize);
 
@@ -1249,6 +1257,9 @@ async function loadAnalytics() {
             : `Average response time is based on ${count} ` +
                 `${count === 1 ? "report" : "reports"} with recorded staff start times.`;
     } catch (error) {
+        document.getElementById("analytics-sla").textContent = "—";
+        document.getElementById("analytics-sla-details").textContent = "";
+        
         console.error(error);
 
         if (version !== analyticsLookupVersion) {
