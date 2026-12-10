@@ -138,4 +138,19 @@ public class StaffAccountsRepository {
                     AND role = 'Staff'
                 """, active ? 1 : 0, id);
     }
+
+    // Change availability without changing account access or assignments.
+    public int updateAvailability(long id, boolean available) {
+        return jdbc.update("""
+                UPDATE staff_members
+                SET available = ?
+                WHERE user_id = ?
+                    AND EXISTS (
+                        SELECT 1
+                        FROM users
+                        WHERE users.id = staff_members.user_id
+                            AND users.role = 'Staff'
+                    )
+                """, available ? 1 : 0, id);
+    }
 }

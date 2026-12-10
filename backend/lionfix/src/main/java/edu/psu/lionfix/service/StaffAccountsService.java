@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import edu.psu.lionfix.dto.AccountActiveRequest;
 import edu.psu.lionfix.dto.StaffRequest;
 import edu.psu.lionfix.repository.StaffAccountsRepository;
+import edu.psu.lionfix.dto.StaffAvailabilityRequest;
 
 // Apply staff account creation, editing, and activation rules.
 @Service
@@ -158,6 +159,41 @@ public class StaffAccountsService {
                         : "Staff account deactivated"
         );
     }
+
+    // Unavailable staff retain access to their current reports.
+    @Transactional
+    public Map<String, String> setStaffAvailability(
+            long id,
+            StaffAvailabilityRequest input) {
+
+        requireAdministrator();
+        requireStaff(id);
+
+        if (input == null || input.available() == null) {
+            throw new StaffAccountException(
+                    400,
+                    "Choose an availability status."
+            );
+        }
+
+        int updated = repository.updateAvailability(
+                id,
+                input.available()
+        );
+
+        if (updated != 1) {
+            throw new StaffAccountException(
+                    409,
+                    "The staff account changed. Refresh before trying again."
+            );
+        }
+
+        return Map.of(
+                "message", input.available()
+                        ? "Staff member is available for new assignments"
+                        : "Staff member is unavailable for new assignments"
+        );
+    }    
 
     private StaffAccountsRepository.StaffAccount requireStaff(long id) {
         return repository.findStaff(id)

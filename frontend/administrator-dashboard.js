@@ -297,6 +297,16 @@ function openReportReview(selectedRequest) {
 
     let savingAssignment = false;
 
+    let classificationSource = "Manual";
+
+    // Editing classification makes the final choice manual.
+    function markClassificationManual() {
+        classificationSource = "Manual";
+    }
+
+    categorySelect.onchange = markClassificationManual;
+    prioritySelect.onchange = markClassificationManual;
+
     // Display available staff in the selected department.
     function displayDepartmentStaff() {
         staffSelect.replaceChildren();
@@ -336,7 +346,10 @@ function openReportReview(selectedRequest) {
     departmentSelect.value = selectedRequest.department || "";
     displayDepartmentStaff();
 
-    departmentSelect.onchange = displayDepartmentStaff;
+    departmentSelect.onchange = function () {
+        classificationSource = "Manual";
+        displayDepartmentStaff();
+    };
 
     staffSelect.onchange = function () {
         assignButton.disabled = savingAssignment || !staffSelect.value;
@@ -383,6 +396,8 @@ function openReportReview(selectedRequest) {
     );
 
     keepStudentButton.onclick = function () {
+        classificationSource = "Manual";
+
         categorySelect.value = selectedRequest.studentCategory || "";
 
         feedback.textContent = categorySelect.value
@@ -397,6 +412,8 @@ function openReportReview(selectedRequest) {
 
         categorySelect.value = recommendation.category;
         prioritySelect.value = recommendation.priority;
+
+        classificationSource = "AI";
 
         if (hasOption(departmentSelect, recommendation.department)) {
             departmentSelect.value = recommendation.department;
@@ -456,7 +473,8 @@ function openReportReview(selectedRequest) {
                         staffId: keepPending
                             ? null
                             : Number(staffSelect.value),
-                        keepPending
+                        keepPending,
+                        source: classificationSource
                     })
                 }
             );
@@ -853,7 +871,7 @@ function setStaffSaving(saving) {
     });
 }
 
-// Display staff accounts loaded from SQLite.
+// Display staff accounts and their availability for new assignments.
 function displayStaffAccounts() {
     usersList.replaceChildren();
 
@@ -867,8 +885,59 @@ function displayStaffAccounts() {
 
         row.insertCell().textContent =
             staff.department || "No department";
-        row.insertCell().textContent =
+
+        const availabilityCell = row.insertCell();
+        const availabilityText = document.createElement("span");
+
+        availabilityText.textContent =
             staff.available ? "Available" : "Unavailable";
+
+        const availabilityButton = document.createElement("button");
+        availabilityButton.type = "button";
+        availabilityButton.textContent = staff.available
+            ? "Mark unavailable"
+            : "Mark available";
+        availabilityButton.disabled = savingStaffAccount;
+
+        availabilityButton.setAttribute(
+            "aria-label",
+            `${availabilityButton.textContent}: ${staff.name}`
+        );
+
+        availabilityButton.addEventListener("click", async function () {
+            if (savingStaffAccount) {
+                return;
+            }
+
+            setStaffSaving(true);
+            staffAccountFeedback.textContent = "Saving availability...";
+
+            try {
+                const result = await sendStaffChange(
+                    `/api/administrator/staff/${encodeURIComponent(staff.id)}/availability`,
+                    "PATCH",
+                    { available: !staff.available }
+                );
+
+                await refreshStaffAccounts();
+
+                staffAccountFeedback.textContent = `${result.message}.`;
+            } catch (error) {
+                console.error(error);
+
+                staffAccountFeedback.textContent =
+                    `${error.message} Refresh to check the current availability.`;
+            } finally {
+                setStaffSaving(false);
+            }
+        });
+
+        availabilityCell.append(
+            availabilityText,
+            " ",
+            availabilityButton
+        );
+
         row.insertCell().textContent =
             staff.active ? "Active" : "Inactive";
 
@@ -912,10 +981,12 @@ function displayStaffAccounts() {
                     { active: !staff.active }
                 );
 
-                staffAccountFeedback.textContent = `${result.message}.`;
                 await refreshStaffAccounts();
+
+                staffAccountFeedback.textContent = `${result.message}.`;
             } catch (error) {
                 console.error(error);
+
                 staffAccountFeedback.textContent =
                     `${error.message} Refresh to check the current account status.`;
             } finally {

@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import edu.psu.lionfix.dto.AccountActiveRequest;
 import edu.psu.lionfix.dto.StaffRequest;
 import edu.psu.lionfix.service.StaffAccountsService;
+import edu.psu.lionfix.dto.StaffAvailabilityRequest;
 
 // Handle administrator requests to manage staff accounts.
 @RestController
@@ -48,6 +49,14 @@ public class StaffAccountsController {
             @RequestBody AccountActiveRequest input) {
 
         return service.setStaffActive(id, input);
+    }
+
+    @PatchMapping("/api/administrator/staff/{id}/availability")
+    public Map<String, String> setStaffAvailability(
+            @PathVariable("id") long id,
+            @RequestBody StaffAvailabilityRequest input) {
+
+        return service.setStaffAvailability(id, input);
     }
 
     @ExceptionHandler(StaffAccountsService.StaffAccountException.class)
