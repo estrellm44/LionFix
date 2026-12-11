@@ -64,36 +64,4 @@ INSERT INTO locations (campus, building, specific_location)
 VALUES ('Main Campus', 'Library', 'Front entrance')
 ON CONFLICT(campus, building, specific_location) DO NOTHING;
 
--- Add one sample report for Katniss.
-INSERT INTO issue_reports (
-    student_id,
-    location_id,
-    description,
-    additional_comments,
-    observed_at,
-    student_category_id
-)
-SELECT
-    users.id,
-    locations.id,
-    'Broken light at the library entrance',
-    'The entrance is difficult to see after dark.',
-    '2026-12-04 18:30:00',
-    categories.id
-FROM users
-CROSS JOIN locations
-CROSS JOIN categories
-WHERE users.email = 'katniss@example.com'
-  AND locations.campus = 'Main Campus'
-  AND locations.building = 'Library'
-  AND locations.specific_location = 'Front entrance'
-  AND categories.name = 'Maintenance'
-  AND NOT EXISTS (
-      SELECT 1
-      FROM issue_reports
-      WHERE student_id = users.id
-        AND description = 'Broken light at the library entrance'
-        AND observed_at = '2026-12-04 18:30:00'
-  );
-
 COMMIT;
