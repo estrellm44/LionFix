@@ -26,8 +26,14 @@ Application preview using demonstration data.
 
 ### Prerequisites
 
-- JDK 25, the `sqlite3` command-line tool, and a browser.
-- For the commands below, a macOS or Linux shell, `curl` or `wget`, and `unzip`. The Maven Wrapper downloads Maven and project dependencies on the first run, which requires access to Maven Central.
+- JDK 25
+- SQLite3 command-line tool
+- A modern web browser
+- Windows PowerShell, macOS, Terminal, or a Linux shell
+- Internet access for the Maven Wrapper to download and project dependencies on the first run
+- Node.js (optional, for frontend syntax testing)
+
+  Maven does not need to be installed seperately because the project includes the Maven Wrapper.
 
 ### 1. Initialize the Database
 
