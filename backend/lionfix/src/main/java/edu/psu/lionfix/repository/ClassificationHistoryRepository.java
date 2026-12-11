@@ -13,25 +13,32 @@ public class ClassificationHistoryRepository {
         this.jdbc = jdbc;
     }
 
-    public void recordDecision(long reportId, long administratorId) {
+    public void recordDecision(
+            long reportId,
+            long administratorId,
+            String source) {
+
         int inserted = jdbc.update("""
                 INSERT INTO classification_history (
                     issue_report_id,
                     category_id,
                     priority,
                     department_id,
-                    reviewed_by
+                    reviewed_by,
+                    source
                 )
                 SELECT
                     id,
                     final_category_id,
                     priority,
                     department_id,
+                    ?,
                     ?
                 FROM issue_reports
                 WHERE id = ?
                 """,
                 administratorId,
+                source,
                 reportId
         );
 

@@ -6,5 +6,6 @@ public record AssignmentRequest(
         String priority,
         String department,
         Long staffId,
-        boolean keepPending) {
+        boolean keepPending,
+        String source) {
 }

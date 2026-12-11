@@ -357,6 +357,9 @@ CREATE TABLE IF NOT EXISTS classification_history (
     department_id INTEGER,
     reviewed_by INTEGER NOT NULL,
     reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    
+    source TEXT NOT NULL DEFAULT 'Unknown'
+        CHECK (source IN ('AI', 'Manual', 'Unknown')),    
 
     FOREIGN KEY (issue_report_id) REFERENCES issue_reports(id),
     FOREIGN KEY (category_id) REFERENCES categories(id),

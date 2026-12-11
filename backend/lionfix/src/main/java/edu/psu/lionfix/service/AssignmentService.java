@@ -65,6 +65,20 @@ public class AssignmentService {
         long administratorId =
                 currentUser.requireRole("Administrator").id();
 
+        String source = trimmed(input.source());
+
+        // Older requests without a source are treated as manual reviews.
+        if (source.isEmpty()) {
+            source = "Manual";
+        }
+
+        if (!List.of("AI", "Manual").contains(source)) {
+            throw new AssignmentException(
+                    400,
+                    "Choose a valid classification source."
+            );
+        }
+
         AssignmentRepository.ReportData report =
                 repository.findReport(reportId)
                         .orElseThrow(() -> new AssignmentException(
@@ -175,10 +189,11 @@ public class AssignmentService {
             );
         }
 
-        // Capture actual saved values, including previously preserved choices.
+        // Preserve the saved choices, reviewer, and classification source.
         classificationHistory.recordDecision(
                 reportId,
-                administratorId
+                administratorId,
+                source
         );
 
         // Saving Pending again does not create a status transition.
