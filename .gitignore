@@ -1,5 +1,3 @@
-cat >> .gitignore <<'EOF'
-# Local SQLite databases and temporary files
+# Local SQLite databases amd temporary files
 database/*.db
 database/*.db-*
-EOF
